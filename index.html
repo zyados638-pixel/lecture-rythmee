@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture rythmée</title>
+<meta name="claude:search" content="Entraînement à la lecture de notes parlée et rythmée, comme devant un examinateur de solfège. On choisit un exercice aux notes masquées, on écoute le décompte du métronome, on s'enregistre en lisant « dooo rééé », puis la page mesure le rythme de chaque note et compare les noms dits à la partition. Page blanche à l'encre noire avec des corrections au stylo rouge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&family=Noto+Music&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121418);--ink:light-dark(#15171a,#eef0f3);--mute:light-dark(#5d636b,#9aa1ab);--line:light-dark(#d9dce1,#2c3038);--card:light-dark(#f4f5f7,#1b1e24);--red:light-dark(#d62f24,#ff6b5e);--hi:light-dark(#fff1a8,#4a4320);--ok:light-dark(#15171a,#eef0f3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1,h2{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,8vw,46px)}
+h2{font-size:24px;margin-bottom:10px}
+p{margin:.4em 0}
+.mute{color:var(--mute);font-size:14px}
+section{padding:22px 0;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+.staff{background:repeating-linear-gradient(to bottom,transparent 0 13px,var(--line) 13px 14px);background-size:100% 14px;height:70px;margin:12px 0 4px;position:relative}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);cursor:pointer;font-weight:600}
+button.main{background:var(--ink);color:var(--bg)}
+button.red{border-color:var(--red);color:var(--red)}
+button:disabled{opacity:.4}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,label.file:focus-within{outline:3px solid var(--red);outline-offset:2px}
+select,input[type=number],input[type=text],textarea{min-height:44px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);width:100%}
+textarea{min-height:90px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.beats{display:flex;gap:12px;justify-content:center;padding:26px 0 8px}
+.beat{width:clamp(44px,15vw,72px);aspect-ratio:1;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-family:"Young Serif",serif;font-size:clamp(20px,6vw,30px);transition:background .06s}
+.beat.on{background:var(--ink);color:var(--bg)}
+.beat.on.first{background:var(--red);border-color:var(--red);color:#fff}
+#status{text-align:center;min-height:28px;font-weight:600}
+.tempo{display:flex;align-items:center;gap:12px;margin-top:6px}
+.tempo input{flex:1;accent-color:var(--red)}
+.tempo b{font-family:"Young Serif",serif;font-size:28px;font-weight:400;width:3.2em;text-align:right}
+.card{background:var(--card);border-radius:14px;padding:14px 16px}
+.steps{margin:8px 0 0;padding-left:1.3em}
+.steps li{margin:4px 0}
+label.file{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;margin:0;font-size:16px}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.score div{background:var(--card);border-radius:14px;padding:12px 14px}
+.score b{display:block;font-family:"Young Serif",serif;font-weight:400;font-size:38px;line-height:1.1}
+.err{list-style:none;padding:0;margin:8px 0}
+.err li{padding:8px 0;border-bottom:1px solid var(--line)}
+.err .m{font-weight:700}
+.bad{color:var(--red)}
+.tl{overflow-x:auto;margin:12px 0;padding-bottom:6px}
+.lane{position:relative;height:30px;margin:4px 0}
+.lane span{position:absolute;top:0;bottom:0;border-radius:6px;font-size:13px;display:flex;align-items:center;padding-left:5px;white-space:nowrap;overflow:hidden;border:1.5px solid var(--ink)}
+.lane.you span{background:var(--hi)}
+.lane.you span.x{border-color:var(--red);background:transparent;color:var(--red)}
+.bar{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.legend{display:flex;gap:6px;font-size:13px;color:var(--mute)}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ex-list{display:grid;gap:8px;margin-top:8px}
+.ex{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line)}
+.ex.sel{border-color:var(--ink)}
+.ex small{color:var(--mute)}
+.remark{border-left:3px solid var(--red);padding:4px 0 4px 12px;margin:12px 0}
+code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
+#scoreWrap{touch-action:pan-y;cursor:grab;position:relative;overflow:hidden;height:165px;margin:14px -16px 0;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#scoreSvg{position:absolute;left:0;top:0;height:165px;will-change:transform;color:var(--ink)}
+#scoreSvg .bad{color:var(--red)}
+#cursor{position:absolute;top:0;bottom:0;width:34px;background:#ffe600;opacity:.45;mix-blend-mode:multiply;pointer-events:none}
+:root[data-theme=dark] #cursor{mix-blend-mode:normal;opacity:.3}
+@media(prefers-color-scheme:dark){#cursor{mix-blend-mode:normal;opacity:.3}}
+.mus{font-family:"Noto Music",serif}
+@media(prefers-reduced-motion:reduce){.beat{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Lecture rythmée</h1>
+<p class="mute">Comme devant l'examinateur : décompte, puis tu lis les notes en tenant chaque durée.</p>
+
+<section id="s1">
+  <div class="grid2">
+    <div><label for="exSel">Exercice</label><select id="exSel"></select></div>
+    <div><label for="tol">Correction</label><select id="tol"><option value="0">Indulgente</option><option value="1" selected>Normale</option><option value="2">Stricte</option></select></div>
+  </div>
+  <p id="exInfo" class="mute"></p>
+  <div id="scoreWrap"><svg id="scoreSvg" aria-label="Partition"></svg><div id="cursor"></div></div>
+  <p class="mute">Exercices 1 à 54 de la méthode (pages 2 à 5). Dans le livre, ces notes n'ont pas de hampe : ici, elles sont écrites en noires (un temps chacune) et les reprises ne sont pas jouées. La bande jaune avance au tempo : lis la note quand elle passe dessous. Glisse la partition du doigt pour la parcourir ; après la correction, les notes à revoir sont en rouge.</p>
+  <div class="beats" id="beats"></div>
+  <div id="status">Prêt</div>
+  <div class="tempo"><span class="mute">Tempo</span><input type="range" id="bpm" min="40" max="140" step="2" value="72" aria-label="Tempo"><b id="bpmV">72</b></div>
+  <div class="row" style="margin-top:12px;justify-content:center">
+    <button class="main" id="go">Décompte</button>
+    <button id="stop" disabled>Stop</button>
+    <label class="row" style="margin:0;font-weight:400"><input type="checkbox" id="keep" style="width:22px;height:22px"> garder le métronome pendant la lecture</label>
+  </div>
+</section>
+
+<section>
+  <h2>Enregistre ta lecture</h2>
+  <div class="card">
+    <ol class="steps">
+      <li>Ouvre <b>Dictaphone</b> et lance l'enregistrement.</li>
+      <li>Reviens ici, touche <b>Décompte</b>, puis lis l'exercice en rythme. Tu peux aussi t'écouter le décompte puis lire sans métronome, comme à l'examen.</li>
+      <li>Arrête le Dictaphone, touche le mémo, <b>⋯ › Enregistrer dans Fichiers</b>.</li>
+      <li>Choisis ce fichier ci-dessous.</li>
+    </ol>
+  </div>
+  <div id="live" class="card" hidden style="margin-top:14px">
+    <p><b>Micro direct :</b> le plus simple. Touche <b>Lire au micro</b> : décompte, tu lis pendant que la partition défile, la correction arrive à la fin. Si le métronome est trop faible sur iPhone, mets des écouteurs.</p>
+    <label class="row" style="font-weight:400"><input type="checkbox" id="useSR" style="width:22px;height:22px"> reconnaître aussi les noms des notes (reconnaissance vocale gratuite du navigateur : Siri sur iPhone, Google dans Chrome)</label>
+    <div class="row" style="margin-top:8px"><button class="main" id="liveGo">Lire au micro</button><button id="liveStop" disabled>Arrêter</button><span id="liveSt" class="mute"></span></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <label class="file">Choisir l'enregistrement<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.mov,.mp4"></label>
+    <span id="fileName" class="mute"></span>
+  </div>
+  <label for="said">Noms des notes dites (facultatif)</label>
+  <textarea id="said" placeholder="Colle ici la transcription, ou dicte les notes avec le micro du clavier : do ré mi…"></textarea>
+  <p class="mute">L'appli entend le rythme, pas les mots. Pour corriger les noms, dicte-les ici avec le micro du clavier (sans rythme), juste après ton enregistrement.</p>
+  <div class="row" style="margin-top:10px"><button class="main" id="analyse" disabled>Corriger</button><span id="prog" class="mute"></span></div>
+</section>
+
+<section id="res" hidden>
+  <h2>Résultat</h2>
+  <div class="score" id="score"></div>
+  <div id="remarks"></div>
+  <ul class="err" id="errs"></ul>
+  <div class="legend"><span>Haut : partition</span><span>·</span><span>Bas : toi (en rouge, à revoir)</span></div>
+  <div class="tl" id="tl"></div>
+  <div class="row"><button id="again">Refaire</button><button id="next">Exercice suivant</button></div>
+</section>
+
+<section>
+  <details id="edit">
+    <summary>Ajouter ou modifier un exercice (affiche les notes)</summary>
+    <label for="eTitle">Titre</label><input type="text" id="eTitle" placeholder="Danhauser leçon 12">
+    <div class="grid2">
+      <div><label for="eBeats">Temps par mesure</label><input type="number" id="eBeats" min="1" max="12" value="4"></div>
+      <div><label for="eBpm">Tempo conseillé</label><input type="number" id="eBpm" min="40" max="160" value="72"></div>
+    </div>
+    <label for="eNotes">Notes et durées en temps</label>
+    <textarea id="eNotes" placeholder="do2 ré1 mi1 | fa4 | sol1 la1 si0.5 do'0.5 -1"></textarea>
+    <p class="mute">Une note puis sa durée en temps : <code>do4</code> ronde, <code>do2</code> blanche, <code>do1</code> noire, <code>do0.5</code> croche, <code>do1.5</code> noire pointée. Un silence : <code>-1</code>. Altérations : <code>fa#1</code>, <code>sib2</code>. Chaque note se place au plus près de la précédente ; ajoute <code>'</code> pour monter d'une octave (<code>do'</code>) ou <code>,</code> pour descendre (<code>si,</code>). Les barres <code>|</code> sont facultatives. Tu peux aussi m'envoyer une photo de l'exercice et je te l'écris dans ce format.</p>
+    <p id="eErr" class="bad"></p>
+    <div class="row"><button class="main" id="eSave">Enregistrer</button><button id="eNew">Nouveau</button><button class="red" id="eDel">Supprimer</button></div>
+  </details>
+</section>
+</main>
+
+<script id="core">
+// ---------- Pure logic (also tested outside the page) ----------
+const NAMES=['do','ré','mi','fa','sol','la','si'];
+const IDX={do:0,'ré':1,mi:2,fa:3,sol:4,la:5,si:6};
+function parseExercise(txt,beatsPerBar){
+  const toks=txt.replace(/(\d),(\d)/g,'$1.$2').replace(/[’‘`]/g,"'").toLowerCase().split(/\s+/).filter(Boolean);
+  const items=[],rests=[],barTimes=[];let t=0,bar=1,explicitBars=toks.some(x=>x==='|'),prev=34;
+  for(const tk of toks){
+    if(tk==='|'){bar++;barTimes.push(t);continue}
+    let m=tk.match(/^(-|p|s|pause)(\d+(?:\.\d+)?)?$/);
+    if(m){const d=m[2]?parseFloat(m[2]):1;rests.push({start:t,dur:d});t+=d;continue}
+    m=tk.match(/^(do|r[eé]|mi|fa|sol|la|si)(#|b|♯|♭|d|bem)?([',]*)(\d+(?:\.\d+)?)?$/);
+    if(!m)throw new Error('Je ne comprends pas « '+tk+' »');
+    const name=m[1].startsWith('r')?'ré':m[1];
+    const acc=m[2]?(/[#♯d]/.test(m[2])?'♯':'♭'):'';
+    const d=m[4]?parseFloat(m[4]):1;
+    if(!(d>0))throw new Error('Durée invalide dans « '+tk+' »');
+    // pitch: nearest to the previous note, then shifted by ' (up) or , (down)
+    let p=IDX[name];while(p-prev>3)p-=7;while(prev-p>3)p+=7;
+    for(const c of m[3])p+=c==="'"?7:-7;prev=p;
+    const b=explicitBars?bar:Math.floor(t/beatsPerBar+1e-6)+1;
+    items.push({name,acc,start:t,dur:d,bar:b,p});
+    t+=d;
+  }
+  if(!items.length)throw new Error('Aucune note');
+  if(!explicitBars)for(let x=beatsPerBar;x<t-1e-6;x+=beatsPerBar)barTimes.push(x);
+  for(let i=0;i<items.length;i++){
+    const it=items[i];it.pos=items.filter((x,j)=>j<i&&x.bar===it.bar).length+1;
+    const nextStart=i+1<items.length?items[i+1].start:t;
+    it.ioi=nextStart-it.start;it.rest=it.ioi-it.dur;
+  }
+  return {items,rests,barTimes,total:t,bars:explicitBars?bar:Math.ceil(t/beatsPerBar-1e-6)};
+}
+
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const ur=re[i+k],ui=im[i+k],xr=re[i+k+len/2],xi=im[i+k+len/2];const vr=xr*cr-xi*ci,vi=xr*ci+xi*cr;re[i+k]=ur+vr;im[i+k]=ui+vi;re[i+k+len/2]=ur-vr;im[i+k+len/2]=ui-vi;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr}}}}
+function pct(arr,p){const a=Array.from(arr).sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.max(0,Math.floor(p*(a.length-1))))]}
+
+// Finds syllable onsets (vowel attacks) and their ends in a mono signal.
+function detectSyllables(x,sr){
+  const N=sr>=32000?1024:512,hop=N/4,nf=Math.max(0,Math.floor((x.length-N)/hop)),dt=hop/sr;
+  const NB=16,edges=[];for(let b=0;b<=NB;b++)edges.push(80*Math.pow(2500/80,b/NB));
+  const binOf=f=>Math.round(f*N/sr),be=edges.map(binOf);
+  const win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+  const band=new Float32Array(nf*NB),tot=new Float32Array(nf);const re=new Float64Array(N),im=new Float64Array(N);
+  for(let f=0;f<nf;f++){const o=f*hop;for(let i=0;i<N;i++){re[i]=x[o+i]*win[i];im[i]=0}fft(re,im);
+    let s=0;for(let b=0;b<NB;b++){let e=0;for(let k=be[b];k<Math.max(be[b+1],be[b]+1);k++)e+=re[k]*re[k]+im[k]*im[k];band[f*NB+b]=e;s+=e}tot[f]=s}
+  const db=Array.from(tot,v=>10*Math.log10(v+1e-12));
+  const noise=pct(db,0.1),peak=pct(db,0.99);
+  const vth=Math.max(noise+12,peak-32);
+  const voiced=db.map(v=>v>vth);
+  const floorE=Math.pow(10,(noise+6)/10)/NB;
+  const L=new Float32Array(nf*NB);for(let i=0;i<L.length;i++)L[i]=10*Math.log10(band[i]+floorE);
+  let nov=new Float32Array(nf);
+  for(let f=2;f<nf;f++){let s=0;for(let b=0;b<NB;b++){const d=L[f*NB+b]-L[(f-2)*NB+b];if(d>0)s+=d}nov[f]=s}
+  const sm=new Float32Array(nf);for(let f=1;f<nf-1;f++)sm[f]=(nov[f-1]+2*nov[f]+nov[f+1])/4;nov=sm;
+  const p95=pct(nov.filter((v,i)=>voiced[i]||voiced[i+4]),0.95)||1;
+  const W=Math.round(0.045/dt),M=Math.round(0.4/dt),minGap=0.11/dt,look=Math.round(0.05/dt);
+  let cand=[];
+  for(let f=2;f<nf-1;f++){
+    let isMax=true;for(let k=Math.max(0,f-W);k<=Math.min(nf-1,f+W);k++)if(nov[k]>nov[f]){isMax=false;break}
+    if(!isMax)continue;
+    let anyV=false;for(let k=f;k<=Math.min(nf-1,f+look);k++)if(voiced[k]){anyV=true;break}
+    if(!anyV)continue;
+    const loc=[];for(let k=Math.max(0,f-M);k<=Math.min(nf-1,f+M);k++)loc.push(nov[k]);
+    const med=pct(loc,0.5);
+    if(nov[f]>med+0.22*p95)cand.push(f);
+  }
+  // silence -> voice transitions always start a syllable
+  for(let f=1;f<nf;f++)if(voiced[f]&&!voiced[f-1]){let run=0;for(let k=f;k<nf&&voiced[k]&&run<6;k++)run++;if(run>=6&&!cand.some(c=>Math.abs(c-f)<look*1.5))cand.push(f)}
+  cand.sort((a,b)=>a-b);
+  const on=[];for(const c of cand){if(on.length&&c-on[on.length-1]<minGap){if(nov[c]>nov[on[on.length-1]]&&!(!voiced[on[on.length-1]-1]&&voiced[on[on.length-1]]))on[on.length-1]=c;continue}on.push(c)}
+  const gapF=Math.round(0.05/dt);
+  const syl=[];
+  for(let i=0;i<on.length;i++){const s=on[i],lim=i+1<on.length?on[i+1]:nf;let e=s,quiet=0;
+    for(let k=s;k<lim;k++){if(voiced[k]){e=k+1;quiet=0}else if(++quiet>=gapF)break}
+    const t0=s*dt+N/(2*sr),t1=e*dt+N/(2*sr);
+    if(t1-t0>=0.06)syl.push({t:t0,end:t1});
+  }
+  return syl;
+}
+
+// Align detected onsets to expected note starts. Costs compare successive gaps (in beats),
+// so one held-too-short note does not shift the rest of the piece. Tempo is unknown: try several.
+function alignRhythm(items,syl,bpmHint){
+  const e=items.map(x=>x.start),t=syl.map(s=>s.t),n=e.length,m=t.length;
+  if(!m)return null;
+  const GAP=0.7,K=3;
+  function dp(T){
+    const D=[],P=[];for(let i=0;i<n;i++){D.push(new Float64Array(m).fill(Infinity));P.push(new Int32Array(m).fill(-1))}
+    for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+      let best=GAP*(i+j),bp=-1;
+      for(let di=1;di<=K&&di<=i;di++)for(let dj=1;dj<=K&&dj<=j;dj++){
+        const prev=D[i-di][j-dj];if(prev===Infinity)continue;
+        const exp=e[i]-e[i-di],act=(t[j]-t[j-dj])/T;
+        const c=prev+Math.min(Math.abs(act-exp)/Math.max(0.5,Math.sqrt(exp)),2)+GAP*(di-1+dj-1);
+        if(c<best){best=c;bp=(i-di)*m+(j-dj)}}
+      D[i][j]=best;P[i][j]=bp}
+    let best=Infinity,bi=0,bj=0;
+    for(let i=0;i<n;i++)for(let j=0;j<m;j++){const c=D[i][j]+GAP*(n-1-i+m-1-j);if(c<best){best=c;bi=i;bj=j}}
+    const pairs=[];let cur=bi*m+bj;while(cur>=0){const i=Math.floor(cur/m),j=cur%m;pairs.push([i,j]);cur=P[i][j]}
+    return {cost:best,pairs:pairs.reverse()}}
+  function refine(pairs){const r=[];for(let k=1;k<pairs.length;k++){const[i0,j0]=pairs[k-1],[i1,j1]=pairs[k];if(e[i1]>e[i0])r.push((t[j1]-t[j0])/(e[i1]-e[i0]))}return r.length?pct(r,0.5):null}
+  let best=null;
+  const cands=[];for(let b=36;b<=180;b+=4)cands.push(60/b);if(bpmHint)cands.push(60/bpmHint);
+  for(const T0 of cands){let T=T0,r=dp(T);
+    for(let it=0;it<3;it++){const T2=refine(r.pairs);if(!T2||T2<0.25||T2>2||Math.abs(T2-T)<1e-3)break;const r2=dp(T2);if(r2.cost>r.cost)break;T=T2;r=r2}
+    const score=r.cost+(bpmHint?0.3*Math.abs(Math.log(60/T/bpmHint)):0);
+    if(!best||score<best.score)best={score,T,pairs:r.pairs,cost:r.cost}}
+  const [i0,j0]=best.pairs[0];best.o=t[j0]-e[i0]*best.T;
+  return best;
+}
+
+function judgeRhythm(items,syl,al,level){
+  const tolAbs=[0.4,0.28,0.17][level],tolRel=[0.3,0.2,0.12][level];
+  const match=new Array(items.length).fill(-1);for(const[i,j]of al.pairs)match[i]=j;
+  const used=new Set(al.pairs.map(p=>p[1]));
+  const res=items.map((it,i)=>{
+    const j=match[i];if(j<0)return {ok:false,kind:'missing'};
+    // local beat length: median ratio over nearby matched neighbours (excluding this note)
+    const ratios=[];for(let k=Math.max(0,i-5);k<Math.min(items.length-1,i+5);k++){if(k===i)continue;const a=match[k],b=match[k+1];if(a>=0&&b>=0&&b===a+1)ratios.push((syl[b].t-syl[a].t)/items[k].ioi)}
+    const T=ratios.length>=2?pct(ratios,0.5):al.T;
+    const r={ok:true,t:syl[j].t,end:syl[j].end,T};
+    let actual,expected;
+    if(i+1<items.length&&match[i+1]===j+1){actual=(syl[j+1].t-syl[j].t)/T;expected=it.ioi}
+    else if(i===items.length-1){actual=(syl[j].end-syl[j].t)/T;expected=it.dur;r.last=true}
+    if(actual!==undefined){r.actual=actual;r.expected=expected;
+      const tol=Math.max(tolAbs,tolRel*expected)*(r.last?1.6:1);
+      if(Math.abs(actual-expected)>tol){r.ok=false;r.kind=actual<expected?'short':'long'}
+      if(r.ok&&it.rest>=1&&!r.last){const held=(syl[j].end-syl[j].t)/T;if(held>it.dur+Math.max(0.5,it.rest*0.6)){r.ok=false;r.kind='norest';r.held=held}}
+    }else r.kind='unknown';
+    return r});
+  const extra=syl.map((s,j)=>used.has(j)?null:s).filter(Boolean);
+  return {res,extra};
+}
+
+const SAY={do:['do','dos','dot','doh','deau','dô','dau','d\'eau','dau','to'],ré:['re','rai','raie','ray','rey','rez','ret','raid','rais','reh','reine'],mi:['mi','mie','mis','mit','my','mii','mmi','mille'],fa:['fa','far','fat','fas','fard','phare','fa\'','va'],sol:['sol','sole','sols','saul','solde','sols','soul','sole'],la:['la','las','lat','l\'a','lah','lac'],si:['si','scie','six','6','ci','sis','cie','sie','see','sy','s\'il']};
+const LOOK={};for(const k in SAY)for(const w of SAY[k])LOOK[w.normalize('NFD').replace(/[̀-ͯ]/g,'')]=k;
+function parseSaid(txt){
+  const out=[];let ignored=0;
+  const words=txt.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9'\s-]/g,' ').split(/[\s-]+/).filter(Boolean);
+  for(let w of words){if(LOOK[w]){out.push(LOOK[w]);continue}
+    // glued words like "doremi"
+    let rest=w,got=[];const keys=Object.keys(LOOK).sort((a,b)=>b.length-a.length);
+    while(rest){const k=keys.find(k=>rest.startsWith(k)&&k.length>=2);if(!k)break;got.push(LOOK[k]);rest=rest.slice(k.length)}
+    if(!rest&&got.length)out.push(...got);else ignored++}
+  return {names:out,ignored};
+}
+function alignNames(expected,said){
+  const n=expected.length,m=said.length,D=[];for(let i=0;i<=n;i++){D.push(new Float64Array(m+1));D[i][0]=i}for(let j=0;j<=m;j++)D[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)D[i][j]=Math.min(D[i-1][j-1]+(expected[i-1]===said[j-1]?0:1),D[i-1][j]+1,D[i][j-1]+1);
+  const res=new Array(n).fill(null),extra=[];let i=n,j=m;
+  while(i>0||j>0){if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(expected[i-1]===said[j-1]?0:1)){res[i-1]=said[j-1];i--;j--}else if(i>0&&D[i][j]===D[i-1][j]+1){res[i-1]=undefined;i--}else{extra.push({after:i,name:said[j-1]});j--}}
+  return {res,extra};
+}
+if(typeof module!=='undefined')module.exports={parseExercise,detectSyllables,alignRhythm,judgeRhythm,parseSaid,alignNames};
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const BUILTIN=[{"id": "d1", "title": "Danhauser n°1 (p. 2)", "beats": 5, "bpm": 60, "notes": "do, ré mi fa sol | sol fa mi ré do"}, {"id": "d2", "title": "Danhauser n°2 (p. 2)", "beats": 4, "bpm": 60, "notes": "do, do ré ré mi mi fa fa sol sol | sol sol fa fa mi mi ré ré do do"}, {"id": "d3", "title": "Danhauser n°3 (p. 2)", "beats": 6, "bpm": 60, "notes": "do, ré mi mi fa sol | sol fa mi mi ré do"}, {"id": "d4", "title": "Danhauser n°4 (p. 2)", "beats": 6, "bpm": 60, "notes": "do, mi ré fa mi sol | sol mi fa ré mi do"}, {"id": "d5", "title": "Danhauser n°5 (p. 2)", "beats": 5, "bpm": 60, "notes": "do, fa mi ré sol | sol ré fa mi do"}, {"id": "d6", "title": "Danhauser n°6 (p. 2)", "beats": 6, "bpm": 60, "notes": "do, mi fa ré mi sol | sol mi ré fa mi do"}, {"id": "d7", "title": "Danhauser n°7 (p. 2)", "beats": 4, "bpm": 60, "notes": "do, sol' fa mi ré | ré mi sol fa mi ré do | do mi do ré mi sol | sol mi sol fa ré mi do"}, {"id": "d8", "title": "Danhauser n°8 (p. 2)", "beats": 4, "bpm": 60, "notes": "sol la si do | do si la sol"}, {"id": "d9", "title": "Danhauser n°9 (p. 2)", "beats": 4, "bpm": 60, "notes": "sol sol la la si si do do | do do si si la la sol sol"}, {"id": "d10", "title": "Danhauser n°10 (p. 3)", "beats": 5, "bpm": 60, "notes": "sol la si do si | si do si la sol"}, {"id": "d11", "title": "Danhauser n°11 (p. 3)", "beats": 4, "bpm": 60, "notes": "sol la do si | si do la sol"}, {"id": "d12", "title": "Danhauser n°12 (p. 3)", "beats": 4, "bpm": 60, "notes": "sol do si la | la si do sol"}, {"id": "d13", "title": "Danhauser n°13 (p. 3)", "beats": 4, "bpm": 60, "notes": "sol do la si | si do la sol"}, {"id": "d14", "title": "Danhauser n°14 (p. 3)", "beats": 4, "bpm": 60, "notes": "sol la si do | do si la sol fa mi ré do"}, {"id": "d15", "title": "Danhauser n°15 (p. 3)", "beats": 5, "bpm": 60, "notes": "do ré mi fa sol | sol fa mi ré do"}, {"id": "d16", "title": "Danhauser n°16 (p. 3)", "beats": 4, "bpm": 60, "notes": "do do ré ré mi mi fa fa sol sol | sol sol fa fa mi mi ré ré do do"}, {"id": "d17", "title": "Danhauser n°17 (p. 3)", "beats": 4, "bpm": 60, "notes": "do ré ré mi mi fa fa sol | sol fa fa mi mi ré ré do"}, {"id": "d18", "title": "Danhauser n°18 (p. 3)", "beats": 6, "bpm": 60, "notes": "do mi ré fa mi sol | sol mi fa ré mi do"}, {"id": "d19", "title": "Danhauser n°19 (p. 3)", "beats": 5, "bpm": 60, "notes": "do fa mi ré sol | sol fa ré mi do"}, {"id": "d20", "title": "Danhauser n°20 (p. 3)", "beats": 5, "bpm": 60, "notes": "do fa sol ré mi | mi sol fa ré do"}, {"id": "d21", "title": "Danhauser n°21 (p. 3)", "beats": 5, "bpm": 60, "notes": "do sol' fa mi ré | ré mi fa sol do,"}, {"id": "d22", "title": "Danhauser n°22 (p. 3)", "beats": 4, "bpm": 60, "notes": "do si la sol fa mi ré do"}, {"id": "d23", "title": "Danhauser n°23 (p. 3)", "beats": 4, "bpm": 60, "notes": "do mi ré mi do sol' fa mi | mi sol fa mi fa ré mi do | do mi sol do,"}, {"id": "d24", "title": "Danhauser n°24 (p. 3)", "beats": 4, "bpm": 60, "notes": "do, si la sol | sol la si do"}, {"id": "d25", "title": "Danhauser n°25 (p. 3)", "beats": 4, "bpm": 60, "notes": "do, do si si la la sol sol | sol sol la la si si do do"}, {"id": "d26", "title": "Danhauser n°26 (p. 3)", "beats": 5, "bpm": 60, "notes": "do, si do la sol | sol la sol si do"}, {"id": "d27", "title": "Danhauser n°27 (p. 3)", "beats": 4, "bpm": 60, "notes": "do, la si sol | sol si la do"}, {"id": "d28", "title": "Danhauser n°28 (p. 4)", "beats": 2, "bpm": 60, "notes": "do, si"}, {"id": "d29", "title": "Danhauser n°29 (p. 4)", "beats": 2, "bpm": 60, "notes": "si, do"}, {"id": "d30", "title": "Danhauser n°30 (p. 4)", "beats": 3, "bpm": 60, "notes": "do, ré do"}, {"id": "d31", "title": "Danhauser n°31 (p. 4)", "beats": 3, "bpm": 60, "notes": "do, ré mi"}, {"id": "d32", "title": "Danhauser n°32 (p. 4)", "beats": 3, "bpm": 60, "notes": "mi, ré do"}, {"id": "d33", "title": "Danhauser n°33 (p. 4)", "beats": 5, "bpm": 60, "notes": "do, ré mi fa sol | sol fa mi | mi fa mi | mi fa mi fa mi"}, {"id": "d34", "title": "Danhauser n°34 (p. 4)", "beats": 3, "bpm": 60, "notes": "mi, fa sol | sol la si do si do"}, {"id": "d35", "title": "Danhauser n°35 (p. 4)", "beats": 3, "bpm": 60, "notes": "do si do | do si la sol"}, {"id": "d36", "title": "Danhauser n°36 (p. 4)", "beats": 3, "bpm": 60, "notes": "sol la sol | sol fa mi ré do"}, {"id": "d37", "title": "Danhauser n°37 (p. 4)", "beats": 3, "bpm": 60, "notes": "do, si do | do ré mi fa sol la si do"}, {"id": "d38", "title": "Danhauser n°38 (p. 4)", "beats": 5, "bpm": 60, "notes": "do si do si do | do ré do"}, {"id": "d39", "title": "Danhauser n°39 (p. 4)", "beats": 6, "bpm": 60, "notes": "do ré mi fa mi ré | do si do fa mi"}, {"id": "d40", "title": "Danhauser n°40 (p. 4)", "beats": 4, "bpm": 60, "notes": "mi fa mi ré do si do"}, {"id": "d41", "title": "Danhauser n°41 (p. 4)", "beats": 5, "bpm": 60, "notes": "do ré do fa mi | mi ré do mi fa | fa mi do mi ré | ré mi ré do si do"}, {"id": "d42", "title": "Danhauser n°42 (p. 4)", "beats": 4, "bpm": 60, "notes": "do si do sol"}, {"id": "d43", "title": "Danhauser n°43 (p. 4)", "beats": 5, "bpm": 60, "notes": "sol fa mi fa mi | mi fa mi sol do"}, {"id": "d44", "title": "Danhauser n°44 (p. 4)", "beats": 6, "bpm": 60, "notes": "do si do sol fa mi"}, {"id": "d45", "title": "Danhauser n°45 (p. 4)", "beats": 6, "bpm": 60, "notes": "mi, fa mi do' si do | do si do sol mi fa mi"}, {"id": "d46", "title": "Danhauser n°46 (p. 4)", "beats": 4, "bpm": 60, "notes": "mi, fa mi sol do si do"}, {"id": "d47", "title": "Danhauser n°47 (p. 4)", "beats": 4, "bpm": 60, "notes": "do si la sol fa mi ré do"}, {"id": "d48", "title": "Danhauser n°48 (p. 4)", "beats": 4, "bpm": 60, "notes": "do, ré mi fa sol la si do"}, {"id": "d49", "title": "Danhauser n°49 (p. 4)", "beats": 4, "bpm": 60, "notes": "do, mi sol do | do sol mi do"}, {"id": "d50", "title": "Danhauser n°50 (p. 4)", "beats": 4, "bpm": 60, "notes": "do, sol' mi do' | do mi, sol do, | do do' sol mi do"}, {"id": "d51", "title": "Danhauser n°51 (p. 5)", "beats": 2, "bpm": 60, "notes": "do, ré | ré mi | mi fa | fa sol | sol la | la si | si do | do ré | ré mi | mi ré | ré do | do si | si la | la sol | sol fa | fa mi | mi ré | ré do"}, {"id": "d52", "title": "Danhauser n°52 (p. 5)", "beats": 3, "bpm": 60, "notes": "do, ré mi | ré mi fa | mi fa sol | fa sol la | sol la si | la si do | si do ré | do ré mi | mi ré do | ré do si | do si la | si la sol | la sol fa | sol fa mi | fa mi ré | mi ré do"}, {"id": "d53", "title": "Danhauser n°53 (p. 5)", "beats": 4, "bpm": 60, "notes": "do, ré mi fa sol la si do si la sol fa mi ré | ré mi fa sol la si do ré do si la sol fa mi | mi fa sol la si do ré mi ré do si la sol fa | fa sol la si do ré mi fa mi ré do si do ré mi | mi ré do si la sol fa mi fa sol la si do ré | ré do si la sol fa mi ré mi fa sol la si do | do si la sol fa mi ré do si do si do"}, {"id": "d54", "title": "Danhauser n°54 (p. 5)", "beats": 4, "bpm": 60, "notes": "do, ré mi ré do mi do mi | ré mi fa mi ré fa ré fa | mi fa sol fa mi sol mi sol | fa sol la sol fa la fa la | sol la si la sol si sol si | la si do si la do la do | si do ré do si ré si ré | do ré mi ré do mi do mi | mi ré do mi do mi | ré do si ré si ré | do si la do la do | si la sol si sol si | la sol fa la fa la | sol fa mi sol mi sol | fa mi ré fa ré fa | mi ré do mi do mi | ré do si ré si ré do"}];
+const LS='lecture-rythmee-v2';
+let user=[];try{user=JSON.parse(localStorage.getItem(LS))||[]}catch(e){}
+try{const old=JSON.parse(localStorage.getItem('lecture-rythmee-v1')||'null');if(Array.isArray(old)&&!localStorage.getItem(LS)){user=old.filter(x=>x.id!=='ex1'&&x.id!=='ex2')}}catch(e){}
+if(!Array.isArray(user))user=[];
+let exs=[];
+function rebuild(){const ov={};user.forEach(u=>ov[u.id]=u);exs=BUILTIN.map(b=>ov[b.id]||b).concat(user.filter(u=>!BUILTIN.some(b=>b.id===u.id)))}
+rebuild();
+let cur=0;try{const id=localStorage.getItem(LS+'-cur');const i=exs.findIndex(e=>e.id===id);if(i>=0)cur=i}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(user));localStorage.setItem(LS+'-cur',exs[cur].id)}catch(e){}};
+const isBuiltin=id=>BUILTIN.some(b=>b.id===id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function ex(){return exs[cur]}
+function parsed(){return parseExercise(ex().notes,ex().beats)}
+function renderList(){
+  $('exSel').innerHTML=exs.map((e,i)=>`<option value="${i}"${i===cur?' selected':''}>${esc(e.title)}</option>`).join('');
+  let info='';try{const p=parsed();info=`${p.items.length} notes · ${p.bars} mesures · décompte de ${ex().beats} temps`}catch(e){info='Exercice à corriger : '+e.message}
+  $('exInfo').textContent=info;
+  $('beats').innerHTML=Array.from({length:ex().beats},(_,i)=>`<div class="beat${i===0?' first':''}">${i+1}</div>`).join('');
+  $('bpm').value=ex().bpm||60;$('bpmV').textContent=$('bpm').value;
+  fillEdit();drawScore();
+}
+function fillEdit(){$('eTitle').value=ex().title;$('eBeats').value=ex().beats;$('eBpm').value=ex().bpm;$('eNotes').value=$('edit').open?ex().notes:'';$('eErr').textContent=''}
+$('edit').addEventListener('toggle',fillEdit);
+$('exSel').onchange=()=>{cur=+$('exSel').value;save();renderList();$('res').hidden=true};
+$('bpm').oninput=()=>{$('bpmV').textContent=$('bpm').value};
+$('bpm').onchange=()=>{};
+
+$('eSave').onclick=()=>{
+  const e={id:ex().id,title:$('eTitle').value.trim()||'Sans titre',beats:Math.max(1,Math.min(12,+$('eBeats').value||4)),bpm:Math.max(40,Math.min(160,+$('eBpm').value||60)),notes:$('eNotes').value.trim()};
+  try{parseExercise(e.notes,e.beats)}catch(err){$('eErr').textContent=err.message;return}
+  user=user.filter(u=>u.id!==e.id);user.push(e);rebuild();save();renderList();$('eErr').textContent='Enregistré.';
+};
+$('eNew').onclick=()=>{const e={id:'u'+Date.now(),title:'Mon exercice',beats:4,bpm:60,notes:'do4'};user.push(e);rebuild();cur=exs.findIndex(x=>x.id===e.id);save();renderList();$('eNotes').value='';$('eTitle').focus()};
+$('eDel').onclick=()=>{const id=ex().id;
+  if(isBuiltin(id)&&!user.some(u=>u.id===id)){$('eErr').textContent='Exercice du livre : rien à supprimer.';return}
+  if($('eDel').dataset.c!=='1'){$('eDel').dataset.c='1';$('eDel').textContent=isBuiltin(id)?'Confirmer : revenir à l\'original':'Confirmer la suppression';return}
+  $('eDel').dataset.c='';$('eDel').textContent='Supprimer';user=user.filter(u=>u.id!==id);rebuild();cur=Math.min(cur,exs.length-1);save();renderList()};
+
+// ---------- Score ----------
+const S=12,U=64,X0=110,TOP=50,BOT=TOP+4*S;
+const REST=-1.6;
+const yOf=p=>BOT-(p-30)*S/2;
+let curP=null;
+function drawScore(bad){
+  let p;try{p=parsed()}catch(e){$('scoreSvg').innerHTML='';curP=null;return}
+  curP=p;const W=X0+p.total*U+80;const o=[];
+  for(let i=0;i<5;i++)o.push(`<line x1="10" x2="${W-40}" y1="${TOP+i*S}" y2="${TOP+i*S}" stroke="currentColor" stroke-width="1.2"/>`);
+  o.push(`<text class="mus" x="18" y="${BOT-S}" font-size="${S*4}" fill="currentColor">\u{1D11E}</text>`);
+  o.push(`<line x1="10" x2="10" y1="${TOP}" y2="${BOT}" stroke="currentColor" stroke-width="1.2"/>`);
+  p.barTimes.forEach((bt,i)=>{const x=X0+bt*U-U*0.2;o.push(`<line x1="${x}" x2="${x}" y1="${TOP}" y2="${BOT}" stroke="currentColor" stroke-width="1.4"/>`)});
+  [0,...p.barTimes].forEach((bt,i)=>o.push(`<text x="${X0+bt*U}" y="${BOT+S*4.4}" font-size="12" fill="currentColor" opacity=".55">[${i+1}]</text>`));
+  const xe=X0+p.total*U-U*0.2;o.push(`<line x1="${xe-6}" x2="${xe-6}" y1="${TOP}" y2="${BOT}" stroke="currentColor" stroke-width="1.4"/><rect x="${xe-2}" y="${TOP}" width="5" height="${4*S}" fill="currentColor"/>`);
+  const RG={4:'\u{1D13B}',2:'\u{1D13C}',1:'\u{1D13D}',0.5:'\u{1D13E}',0.25:'\u{1D13F}'};
+  p.rests.forEach(r=>{const g=RG[r.dur>=4?4:r.dur>=2?2:r.dur>=1?1:r.dur>=0.5?0.5:0.25];o.push(`<text class="mus" x="${X0+r.start*U+4}" y="${TOP+2*S+ (r.dur>=2?0:S*0.9)}" font-size="${S*3.2}" fill="currentColor">${g}</text>`)});
+  p.items.forEach((it,i)=>{
+    const x=X0+it.start*U+17,y=yOf(it.p),open=it.dur>=2,stem=it.dur<4,up=it.p<34,rx=S*0.66,ry=S*0.46;
+    const g=[];
+    for(let q=28;q>=it.p;q-=2)g.push(`<line x1="${x-rx-5}" x2="${x+rx+5}" y1="${yOf(q)}" y2="${yOf(q)}" stroke="currentColor" stroke-width="1.3"/>`);
+    for(let q=40;q<=it.p;q+=2)g.push(`<line x1="${x-rx-5}" x2="${x+rx+5}" y1="${yOf(q)}" y2="${yOf(q)}" stroke="currentColor" stroke-width="1.3"/>`);
+    g.push(`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-22 ${x} ${y})" fill="${open?'none':'currentColor'}" stroke="currentColor" stroke-width="${open?2.2:1}"/>`);
+    if(stem){const sx=up?x+rx-1:x-rx+1,y2=up?y-S*3.4:y+S*3.4;g.push(`<line x1="${sx}" x2="${sx}" y1="${y}" y2="${y2}" stroke="currentColor" stroke-width="1.4"/>`);
+      const flags=it.dur<1?(it.dur<0.5?2:1):0;for(let f=0;f<flags;f++){const fy=y2+(up?f*8:-f*8);g.push(`<path d="M${sx} ${fy} q2 ${up?10:-10} 11 ${up?17:-17} q-4 ${up?-10:10} -11 ${up?-11:11}" fill="currentColor"/>`)}}
+    if([3,1.5,0.75].includes(it.dur)){const dy=(it.p%2===0)?-S/2:0;g.push(`<circle cx="${x+rx+6}" cy="${y+dy}" r="2.3" fill="currentColor"/>`)}
+    if(it.acc)g.push(`<text class="mus" x="${x-rx-15}" y="${y+5}" font-size="${S*1.6}" fill="currentColor">${it.acc}</text>`);
+    o.push(`<g id="n${i}"${bad&&bad[i]?' class="bad"':''}>${g.join('')}</g>`);
+  });
+  const svg=$('scoreSvg');svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} 165`);svg.innerHTML=o.join('');
+  scrollTo_(REST);
+}
+let scrollTo_=function(beat){
+  const wrap=$('scoreWrap'),cx=Math.round(wrap.clientWidth*0.3);
+  $('cursor').style.left=cx+'px';
+  $('scoreSvg').style.transform=`translateX(${cx-(X0+beat*U)}px)`;
+}
+new ResizeObserver(()=>{if(!timer)scrollTo_(REST)}).observe($('scoreWrap'));
+let viewBeat=REST,drag=null;
+const _st=scrollTo_;scrollTo_=b=>{viewBeat=b;_st(b)};
+$('scoreWrap').addEventListener('pointerdown',e=>{if(timer)return;drag={x:e.clientX,b:viewBeat};$('scoreWrap').setPointerCapture(e.pointerId)});
+$('scoreWrap').addEventListener('pointermove',e=>{if(!drag)return;const max=curP?curP.total:0;scrollTo_(Math.min(max,Math.max(REST,drag.b-(e.clientX-drag.x)/U)))});
+$('scoreWrap').addEventListener('pointerup',()=>{drag=null});$('scoreWrap').addEventListener('pointercancel',()=>{drag=null});
+
+// ---------- Metronome ----------
+let ac=null,timer=null,startAt=0,nextBeat=0,beatN=0,totalBeats=0,raf=0;
+function ctx(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;ac=new C()}if(ac.state==='suspended')ac.resume();return ac}
+function click(time,accent){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=accent?3600:3000;g.gain.setValueAtTime(0.0001,time);g.gain.exponentialRampToValueAtTime(accent?0.9:0.55,time+0.002);g.gain.exponentialRampToValueAtTime(0.0001,time+0.035);o.connect(g).connect(ac.destination);o.start(time);o.stop(time+0.05)}
+function stopMetro(){clearInterval(timer);cancelAnimationFrame(raf);timer=null;setTimeout(()=>{if(!timer)scrollTo_(REST)},1200);$('go').disabled=false;$('stop').disabled=true;document.querySelectorAll('.beat').forEach(b=>b.classList.remove('on'))}
+$('go').onclick=()=>{
+  let p;try{p=parsed()}catch(e){$('status').textContent=e.message;return}
+  ctx();const spb=60/+$('bpm').value,bpb=ex().beats;
+  const keep=$('keep').checked;totalBeats=bpb+(keep?Math.ceil(p.total):0);
+  startAt=ac.currentTime+0.15;nextBeat=startAt;beatN=0;
+  $('go').disabled=true;$('stop').disabled=false;
+  timer=setInterval(()=>{while(nextBeat<ac.currentTime+0.12&&beatN<totalBeats){click(nextBeat,beatN%bpb===0);beatN++;nextBeat+=spb}},25);
+  const loop=()=>{const el=ac.currentTime-startAt,b=Math.floor(el/spb);scrollTo_(Math.max(REST,el/spb-bpb));
+    document.querySelectorAll('.beat').forEach((d,i)=>d.classList.toggle('on',b>=0&&el-b*spb<spb*0.5&&b%bpb===i));
+    if(b<bpb)$('status').textContent=b<0?'…':(b===bpb-1?'Prêt… lis !':'Décompte '+(b+1));
+    else{const lb=b-bpb;$('status').textContent=lb<Math.ceil(p.total)?'Mesure '+(Math.floor(lb/bpb)+1):'Fini'}
+    const end=keep?totalBeats:bpb+Math.ceil(p.total);
+    if(b>=end+1){stopMetro();$('status').textContent='Fini';return}
+    raf=requestAnimationFrame(loop)};
+  raf=requestAnimationFrame(loop);
+};
+$('stop').onclick=()=>{stopMetro();$('status').textContent='Arrêté'};
+
+// ---------- Recording analysis ----------
+let file=null;
+$('file').onchange=()=>{file=$('file').files[0]||null;$('fileName').textContent=file?file.name:'';$('analyse').disabled=!file};
+async function decode(f){
+  const C=ctx();const buf=await f.arrayBuffer();
+  try{const ab=await new Promise((res,rej)=>{const p=C.decodeAudioData(buf.slice(0),res,rej);if(p&&p.catch)p.catch(rej)});return mono(ab)}
+  catch(e){return await viaElement(f)}
+}
+function mono(ab){const x=new Float32Array(ab.length);for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=d[i]/ab.numberOfChannels}return {x,sr:ab.sampleRate}}
+function viaElement(f){return new Promise((res,rej)=>{
+  const el=document.createElement(/^video/.test(f.type)||/\.(mov|mp4)$/i.test(f.name)?'video':'audio');el.src=URL.createObjectURL(f);el.playsInline=true;
+  const src=ac.createMediaElementSource(el),sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;const chunks=[];
+  sp.onaudioprocess=ev=>chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  src.connect(sp);sp.connect(mute);mute.connect(ac.destination);
+  el.onended=()=>{sp.disconnect();const n=chunks.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of chunks){x.set(c,o);o+=c.length}res({x,sr:ac.sampleRate})};
+  el.onerror=()=>rej(new Error('Format non lu'));
+  $('prog').textContent='Lecture du fichier en temps réel…';
+  el.play().catch(rej);
+})}
+
+const LBL={short:'trop courte',long:'trop longue',missing:'pas entendue',norest:'tu n\'as pas respecté le silence après'};
+const fmt=v=>(Math.round(v*4)/4).toString().replace('.',',');
+const durName=d=>({4:'ronde',3:'blanche pointée',2:'blanche',1.5:'noire pointée',1:'noire',0.5:'croche',0.75:'croche pointée',0.25:'double croche'}[d]||fmt(d)+' temps');
+
+$('analyse').onclick=async()=>{
+  if(!file)return;
+  $('analyse').disabled=true;$('prog').textContent='Analyse…';
+  try{const {x,sr}=await decode(file);await runAnalysis(x,sr)}catch(e){$('prog').textContent=e.message||'Erreur pendant l\'analyse.'}
+  $('analyse').disabled=false;
+};
+async function runAnalysis(x,sr){
+  const p=parsed();
+  {
+    $('prog').textContent='Analyse du rythme…';await new Promise(r=>setTimeout(r,30));
+    const syl=detectSyllables(x,sr);
+    if(syl.length<2)throw new Error('Je n\'entends presque rien dans cet enregistrement. Parle plus près du micro.');
+    const al=alignRhythm(p.items,syl,+$('bpm').value);
+    const jr=judgeRhythm(p.items,syl,al,+$('tol').value);
+    const saidTxt=$('said').value.trim();let nm=null;
+    if(saidTxt){const s=parseSaid(saidTxt);nm=alignNames(p.items.map(i=>i.name),s.names);nm.ignored=s.ignored}
+    show(p,syl,al,jr,nm);$('prog').textContent='';
+  }
+}
+
+// ---------- Live microphone (works on localhost / https, not inside a sandboxed frame) ----------
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let live=null;
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){$('live').hidden=false;if(SR)$('useSR').checked=true;else{$('useSR').disabled=true;$('useSR').parentNode.classList.add('mute')}}
+$('liveGo').onclick=async()=>{
+  let p;try{p=parsed()}catch(e){$('liveSt').textContent=e.message;return}
+  ctx();let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){$('live').hidden=true;$('prog').textContent='Le micro direct n\'est pas autorisé ici : utilise un enregistrement (Dictaphone) et choisis le fichier.';return}
+  const src=ac.createMediaStreamSource(stream),sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;
+  const chunks=[];sp.onaudioprocess=ev=>chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  src.connect(sp);sp.connect(mute);mute.connect(ac.destination);
+  $('said').value='';let rec=null;
+  if(SR&&$('useSR').checked){try{rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=false;
+    rec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal)$('said').value+=(($('said').value?' ':'')+ev.results[i][0].transcript)};
+    rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'||ev.error==='network')$('liveSt').textContent='Reconnaissance des noms indisponible : seul le rythme sera corrigé.'};
+    rec.start()}catch(e){rec=null}}
+  live={stream,sp,src,rec,chunks};
+  $('liveGo').disabled=true;$('liveStop').disabled=false;$('liveSt').textContent='Écoute…';
+  $('go').onclick();
+  const spb=60/+$('bpm').value,ms=(ex().beats+p.total+2)*spb*1000;
+  live.timer=setTimeout(finishLive,ms);
+};
+async function finishLive(){
+  if(!live)return;const L=live;live=null;clearTimeout(L.timer);
+  $('liveStop').disabled=true;$('liveSt').textContent='Correction…';stopMetro();
+  if(L.rec){await new Promise(r=>{L.rec.onend=r;try{L.rec.stop()}catch(e){r()}setTimeout(r,2500)})}
+  L.sp.disconnect();L.src.disconnect();L.stream.getTracks().forEach(t=>t.stop());
+  const n=L.chunks.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of L.chunks){x.set(c,o);o+=c.length}
+  try{await runAnalysis(x,ac.sampleRate);$('liveSt').textContent=''}catch(e){$('liveSt').textContent=e.message||'Erreur pendant l\'analyse.'}
+  $('liveGo').disabled=false;
+}
+$('liveStop').onclick=finishLive;
+
+function show(p,syl,al,jr,nm){
+  const its=p.items,n=its.length;
+  const rOk=jr.res.filter(r=>r.ok).length;
+  let html=`<div><b>${rOk}/${n}</b>rythme juste</div>`;
+  if(nm){const ok=nm.res.filter((s,i)=>s===its[i].name).length;html=`<div><b>${ok}/${n}</b>notes justes</div>`+html}
+  else html+=`<div><b>${Math.round(60/al.T)}</b>ton tempo moyen</div>`;
+  $('score').innerHTML=html;
+  const errs=[];
+  its.forEach((it,i)=>{
+    const r=jr.res[i],lab=`<span class="m">Mesure ${it.bar}, note ${it.pos}</span> (${it.name}${it.acc}, ${durName(it.dur)})`;
+    const parts=[];
+    if(nm){const s=nm.res[i];if(s===undefined)parts.push('note oubliée');else if(s&&s!==it.name)parts.push(`${it.name} → tu as dit ${s}`)}
+    if(!r.ok){if(r.kind==='short'||r.kind==='long')parts.push(`${LBL[r.kind]} : ${fmt(r.actual)} temps au lieu de ${fmt(r.expected)}`);else if(r.kind==='norest')parts.push(LBL.norest);else if(r.kind==='missing')parts.push(LBL.missing)}
+    if(parts.length)errs.push(`<li>${lab} : <span class="bad">${esc(parts.join(' · '))}</span></li>`);
+  });
+  if(nm)nm.extra.reverse().forEach(x=>{const it=its[Math.max(0,x.after-1)];errs.push(`<li><span class="m">Mesure ${it.bar}</span> : <span class="bad">note ajoutée (${esc(x.name)})</span></li>`)});
+  if(jr.extra.length)errs.push(`<li class="mute">${jr.extra.length} son${jr.extra.length>1?'s':''} en trop entendu${jr.extra.length>1?'s':''} (syllabe répétée, hésitation ou bruit).</li>`);
+  $('errs').innerHTML=errs.length?errs.join(''):'<li>Aucune erreur. Bravo !</li>';
+  // remarks
+  const rm=[];
+  const okR=jr.res.map((r,i)=>[r,i]).filter(([r])=>r.T);
+  if(okR.length>=6){const a=okR.slice(0,3).map(([r])=>r.T),b=okR.slice(-3).map(([r])=>r.T);const s=60/(a.reduce((x,y)=>x+y)/3),e=60/(b.reduce((x,y)=>x+y)/3);
+    if(e<s*0.9)rm.push(`Tu ralentis : environ ${Math.round(s)} au début, ${Math.round(e)} à la fin.`);else if(e>s*1.1)rm.push(`Tu accélères : environ ${Math.round(s)} au début, ${Math.round(e)} à la fin.`)}
+  const longShort=its.map((it,i)=>[it,jr.res[i]]).filter(([it,r])=>it.dur>=2&&r.kind==='short').length;
+  if(longShort>=2)rm.push('Tu raccourcis souvent les notes longues : tiens le son (« dooo ») jusqu\'au temps suivant.');
+  const quickShort=its.map((it,i)=>[it,jr.res[i]]).filter(([it,r])=>it.dur<=0.5&&r.kind==='long').length;
+  if(quickShort>=2)rm.push('Les croches sont souvent trop lentes : deux croches tiennent dans un seul temps.');
+  if(nm){const conf={};its.forEach((it,i)=>{const s=nm.res[i];if(s&&s!==it.name){const k=it.name+' / '+s;conf[k]=(conf[k]||0)+1}});const top=Object.entries(conf).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=2)rm.push(`Tu confonds souvent ${top[0]}.`);if(nm.ignored)rm.push(`${nm.ignored} mot${nm.ignored>1?'s':''} de la transcription ignoré${nm.ignored>1?'s':''} (pas des noms de notes).`)}
+  else rm.push('Seul le rythme est corrigé. Pour les noms des notes, dicte-les dans la case « Noms des notes dites ».');
+  $('remarks').innerHTML=rm.map(r=>`<p class="remark">${esc(r)}</p>`).join('');
+  // timeline
+  const T=al.T,o=al.o,span=Math.max(p.total,(syl[syl.length-1].end-o)/T)+0.5,px=Math.max(56,Math.min(90,700/Math.max(1,ex().beats)))*1;
+  const W=span*px;
+  let up='',dn='';const bars=[];for(let b=0;b<=p.total+1e-6;b+=ex().beats)bars.push(`<i class="bar" style="left:${b*px}px"></i>`);
+  its.forEach((it,i)=>{up+=`<span style="left:${it.start*px}px;width:${Math.max(18,it.dur*px-3)}px">${it.name}${it.acc}</span>`});
+  its.forEach((it,i)=>{const r=jr.res[i];if(!r.t)return;const s=(r.t-o)/T,e=(r.end-o)/T;const said=nm&&nm.res[i]?nm.res[i]:'';const bad=!r.ok||(nm&&nm.res[i]!==it.name);
+    dn+=`<span class="${bad?'x':''}" style="left:${Math.max(0,s*px)}px;width:${Math.max(14,(e-s)*px-2)}px">${esc(said)}</span>`});
+  $('tl').innerHTML=`<div style="width:${W}px;position:relative"><div class="lane">${bars.join('')}${up}</div><div class="lane you">${dn}</div></div>`;
+  drawScore(its.map((it,i)=>!jr.res[i].ok||(nm&&nm.res[i]!==it.name)));
+  $('res').hidden=false;$('res').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+}
+$('again').onclick=()=>{$('res').hidden=true;$('said').value='';$('file').value='';file=null;$('fileName').textContent='';$('analyse').disabled=true;scrollTo({top:0})};
+$('next').onclick=()=>{cur=(cur+1)%exs.length;save();renderList();$('again').onclick()};
+renderList();
+}
+</script>
+</body>
+</html>
