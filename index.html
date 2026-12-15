@@ -81,7 +81,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
 <body>
 <main>
 <h1>Lecture rythmée</h1>
-<p class="mute" style="font-size:12px">Version du 15 déc., 02 h 30</p>
+<p class="mute" style="font-size:12px">Version du 15 déc., 02 h 40</p>
 <p class="mute">Comme devant l'examinateur : décompte, puis tu lis les notes en tenant chaque durée.</p>
 
 <section id="s1">
@@ -525,6 +525,12 @@ async function runAnalysis(x,sr,opt){
     else if(p.items.every(it=>(voice[it.name]||[]).length)){$('prog').textContent='Reconnaissance des noms à ta voix…';await new Promise(r=>setTimeout(r,30));
       nm={res:namesByVoice(p.items,syl,al,x,sr,voice,0.15),extra:[],voice:true}}
     show(p,syl,al,jr,nm);$('prog').textContent='';
+    // lecture entièrement juste : ses syllabes servent de modèles pour reconnaître ta voix
+    const allOk=jr.res.every(r=>r.ok)&&!jr.extra.length&&nm&&!nm.unreliable&&!(nm.extra&&nm.extra.length)&&p.items.every((it,i)=>nm.res[i]===it.name);
+    if(allOk&&!p.items.some(it=>it.acc)){const m_=new Array(p.items.length).fill(-1);for(const [i,j] of al.pairs)m_[i]=j;let k=0;
+      p.items.forEach((it,i)=>{if(m_[i]<0)return;const L=voice[it.name]||(voice[it.name]=[]);L.push(sylFeat(x,sr,syl[m_[i]]));while(L.length>MAXV)L.splice(3,1);k++});
+      try{localStorage.setItem(VK,JSON.stringify(voice))}catch(err){}drawCalib();
+      if(k)$('remarks').insertAdjacentHTML('beforeend',`<p class="remark">Lecture entièrement juste : ses ${k} notes ont été ajoutées à l'apprentissage de ta voix.</p>`)}
   }
 }
 
@@ -535,8 +541,8 @@ $('saveWav').onclick=()=>{if(!lastRec)return;const {x,sr}=lastRec,b=new DataView
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));a.download='lecture-'+ex().id+'.wav';document.body.appendChild(a);a.click();a.remove()};
 // ---------- Voice calibration ----------
 const VK='lecture-rythmee-voice';let voice={};try{voice=JSON.parse(localStorage.getItem(VK))||{}}catch(e){}
-const NOTE_NAMES=['do','ré','mi','fa','sol','la','si'];
-function drawCalib(){$('calibBtns').innerHTML=NOTE_NAMES.map(n=>`<button data-n="${n}">${n} ${(voice[n]||[]).length?'✓':''}</button>`).join('');
+const NOTE_NAMES=['do','ré','mi','fa','sol','la','si'],MAXV=12;
+function drawCalib(){$('calibBtns').innerHTML=NOTE_NAMES.map(n=>`<button data-n="${n}">${n} ${(voice[n]||[]).length?'✓ '+(voice[n].length>3?voice[n].length:''):''}</button>`).join('');
   const done=NOTE_NAMES.filter(n=>(voice[n]||[]).length).length;$('calibSt').textContent=`${done} / 7 notes apprises.`}
 async function recordFor(sec){const C_=ctx();const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   const src=C_.createMediaStreamSource(stream),sp=C_.createScriptProcessor(4096,1,1),mute=C_.createGain();mute.gain.value=0;const ch=[];
