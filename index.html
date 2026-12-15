@@ -79,7 +79,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
 <body>
 <main>
 <h1>Lecture rythmée</h1>
-<p class="mute" style="font-size:12px">Version du 15 déc., 01 h 30</p>
+<p class="mute" style="font-size:12px">Version du 15 déc., 01 h 35</p>
 <p class="mute">Comme devant l'examinateur : décompte, puis tu lis les notes en tenant chaque durée.</p>
 
 <section id="s1">
@@ -89,15 +89,16 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
   </div>
   <p id="exInfo" class="mute"></p>
   <div id="scoreWrap"><svg id="scoreSvg" aria-label="Partition"></svg><div id="cursor"></div></div>
-  <p class="mute">Exercices 1 à 54 de la méthode (pages 2 à 5). Dans le livre, ces notes n'ont pas de hampe : ici, elles sont écrites en noires (un temps chacune) et les reprises ne sont pas jouées. La bande jaune avance au tempo : lis la note quand elle passe dessous. Glisse la partition du doigt pour la parcourir ; après la correction, les notes à revoir sont en rouge.</p>
   <div class="beats" id="beats"></div>
   <div id="status">Prêt</div>
   <div class="tempo"><span class="mute">Tempo</span><input type="range" id="bpm" min="40" max="140" step="2" value="72" aria-label="Tempo"><b id="bpmV">72</b></div>
+  <div id="liveRow" class="row" hidden style="margin-top:12px;justify-content:center"><button class="main" id="liveGo">Lire au micro</button><button id="liveStop" disabled>Arrêter</button><span id="liveSt" class="mute"></span></div>
   <div class="row" style="margin-top:12px;justify-content:center">
     <button class="main" id="go">Décompte</button>
     <button id="stop" disabled>Stop</button>
     <label class="row" style="margin:0;font-weight:400"><input type="checkbox" id="keep" style="width:22px;height:22px"> garder le métronome pendant la lecture</label>
   </div>
+  <p class="mute">Exercices 1 à 54 de la méthode (pages 2 à 5). Dans le livre, ces notes n'ont pas de hampe : ici, elles sont écrites en noires (un temps chacune) et les reprises ne sont pas jouées. La bande jaune avance au tempo : lis la note quand elle passe dessous. Glisse la partition du doigt pour la parcourir ; après la correction, les notes à revoir sont en rouge.</p>
 </section>
 
 <section>
@@ -111,9 +112,8 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
     </ol>
   </div>
   <div id="live" class="card" hidden style="margin-top:14px">
-    <p><b>Micro direct :</b> le plus simple. Touche <b>Lire au micro</b> : décompte, tu lis pendant que la partition défile, la correction arrive à la fin. Si le métronome est trop faible sur iPhone, mets des écouteurs.</p>
+    <p><b>Micro direct :</b> le plus simple. Touche <b>Lire au micro</b> (sous la partition) : décompte, tu lis pendant que la partition défile, la correction arrive à la fin. Si le métronome est trop faible sur iPhone, mets des écouteurs.</p>
     <label class="row" style="font-weight:400"><input type="checkbox" id="useSR" style="width:22px;height:22px"> reconnaître aussi les noms pendant la lecture (ordinateur seulement : sur iPhone, utilise plutôt le bouton « Dire les noms » après ta lecture)</label>
-    <div class="row" style="margin-top:8px"><button class="main" id="liveGo">Lire au micro</button><button id="liveStop" disabled>Arrêter</button><span id="liveSt" class="mute"></span></div>
   </div>
   <div class="row" style="margin-top:14px">
     <label class="file">Choisir l'enregistrement<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.mov,.mp4"></label>
@@ -543,7 +543,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let live=null;
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(SR)$('sayNames').hidden=false;
-if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){$('live').hidden=false;if(SR&&!IOS)$('useSR').checked=true;if(!SR||IOS){$('useSR').checked=false;if(!SR){$('useSR').disabled=true;$('useSR').parentNode.classList.add('mute')}}}
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){$('live').hidden=false;$('liveRow').hidden=false;$('go').classList.remove('main');if(SR&&!IOS)$('useSR').checked=true;if(!SR||IOS){$('useSR').checked=false;if(!SR){$('useSR').disabled=true;$('useSR').parentNode.classList.add('mute')}}}
 // Second pass: the person says the note names alone (no rhythm), speech recognition only — works on iPhone where it cannot share the microphone
 let sayRec=null;
 $('sayNames').onclick=()=>{
@@ -565,7 +565,7 @@ $('liveGo').onclick=async()=>{
   let p;try{p=parsed()}catch(e){$('liveSt').textContent=e.message;return}
   ctx();let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
-  catch(e){$('live').hidden=true;$('prog').textContent='Le micro direct n\'est pas autorisé ici : utilise un enregistrement (Dictaphone) et choisis le fichier.';return}
+  catch(e){$('live').hidden=true;$('liveRow').hidden=true;$('prog').textContent='Le micro direct n\'est pas autorisé ici : utilise un enregistrement (Dictaphone) et choisis le fichier.';return}
   const src=ac.createMediaStreamSource(stream),sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;
   const chunks=[];let recT0=null;sp.onaudioprocess=ev=>{if(recT0===null)recT0=ac.currentTime-ev.inputBuffer.duration;chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)))};
   src.connect(sp);sp.connect(mute);mute.connect(ac.destination);
@@ -579,7 +579,7 @@ $('liveGo').onclick=async()=>{
     rec.onend=()=>{if(live&&live.rec===rec){if(interim.trim()){finals.push(interim.trim());interim=''}try{rec.start()}catch(e){}}};
     rec.start()}catch(e){rec=null}}
   live={stream,sp,src,rec,chunks,get t0(){return recT0},flush(){if(interim.trim()){finals.push(interim.trim());interim='';show_()}}};
-  $('liveGo').disabled=true;$('liveStop').disabled=false;$('liveSt').textContent='Écoute…';
+  $('liveGo').disabled=true;$('liveStop').disabled=false;$('liveSt').textContent='Écoute…';$('scoreWrap').scrollIntoView({block:'center',behavior:'smooth'});
   $('go').onclick();
   const spb=60/+$('bpm').value,ms=(ex().beats+p.total+2)*spb*1000;
   live.spb=spb;live.startAt=startAt;live.bpb=ex().beats;live.keep=$('keep').checked;live.total=p.total;
