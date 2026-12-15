@@ -79,7 +79,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
 <body>
 <main>
 <h1>Lecture rythmée</h1>
-<p class="mute" style="font-size:12px">Version du 15 déc., 00 h 25</p>
+<p class="mute" style="font-size:12px">Version du 15 déc., 00 h 45</p>
 <p class="mute">Comme devant l'examinateur : décompte, puis tu lis les notes en tenant chaque durée.</p>
 
 <section id="s1">
@@ -190,48 +190,49 @@ function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(
   for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const ur=re[i+k],ui=im[i+k],xr=re[i+k+len/2],xi=im[i+k+len/2];const vr=xr*cr-xi*ci,vi=xr*ci+xi*cr;re[i+k]=ur+vr;im[i+k]=ui+vi;re[i+k+len/2]=ur-vr;im[i+k+len/2]=ui-vi;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr}}}}
 function pct(arr,p){const a=Array.from(arr).sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.max(0,Math.floor(p*(a.length-1))))]}
 
-// Finds syllable onsets (vowel attacks) and their ends in a mono signal.
-function detectSyllables(x,sr){
-  const N=sr>=32000?1024:512,hop=N/4,nf=Math.max(0,Math.floor((x.length-N)/hop)),dt=hop/sr;
-  const NB=16,edges=[];for(let b=0;b<=NB;b++)edges.push(80*Math.pow(2500/80,b/NB));
-  const binOf=f=>Math.round(f*N/sr),be=edges.map(binOf);
+// Finds syllable onsets in a mono signal: each voiced run starts one, and inside a run
+// an energy dip (voiced consonant) or a clear change of vowel colour starts another.
+function detectSyllables(x,sr,dbg,beat){
+  const tail=Math.min(0.25,0.45*(beat||1));
+  const N=sr>=32000?1024:512,hop=Math.round(sr*0.01),nf=Math.max(0,Math.floor((x.length-N)/hop)),dt=hop/sr;
+  const NB=16,edges=[];for(let b=0;b<=NB;b++)edges.push(80*Math.pow(3500/80,b/NB));
+  const be=edges.map(f=>Math.round(f*N/sr));
   const win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
-  const band=new Float32Array(nf*NB),tot=new Float32Array(nf);const re=new Float64Array(N),im=new Float64Array(N);
+  const L=new Float32Array(nf*NB),db=new Float32Array(nf),cen=new Float32Array(nf);const re=new Float64Array(N),im=new Float64Array(N);
   for(let f=0;f<nf;f++){const o=f*hop;for(let i=0;i<N;i++){re[i]=x[o+i]*win[i];im[i]=0}fft(re,im);
-    let s=0;for(let b=0;b<NB;b++){let e=0;for(let k=be[b];k<Math.max(be[b+1],be[b]+1);k++)e+=re[k]*re[k]+im[k]*im[k];band[f*NB+b]=e;s+=e}tot[f]=s}
-  const db=Array.from(tot,v=>10*Math.log10(v+1e-12));
-  const noise=pct(db,0.1),peak=pct(db,0.99);
-  const vth=Math.max(noise+12,peak-32);
-  const voiced=db.map(v=>v>vth);
-  const floorE=Math.pow(10,(noise+6)/10)/NB;
-  const L=new Float32Array(nf*NB);for(let i=0;i<L.length;i++)L[i]=10*Math.log10(band[i]+floorE);
-  let nov=new Float32Array(nf);
-  for(let f=2;f<nf;f++){let s=0;for(let b=0;b<NB;b++){const d=L[f*NB+b]-L[(f-2)*NB+b];if(d>0)s+=d}nov[f]=s}
-  const sm=new Float32Array(nf);for(let f=1;f<nf-1;f++)sm[f]=(nov[f-1]+2*nov[f]+nov[f+1])/4;nov=sm;
-  const p95=pct(nov.filter((v,i)=>voiced[i]||voiced[i+4]),0.95)||1;
-  const W=Math.round(0.045/dt),M=Math.round(0.4/dt),minGap=0.11/dt,look=Math.round(0.05/dt);
-  let cand=[];
-  for(let f=2;f<nf-1;f++){
-    let isMax=true;for(let k=Math.max(0,f-W);k<=Math.min(nf-1,f+W);k++)if(nov[k]>nov[f]){isMax=false;break}
-    if(!isMax)continue;
-    let anyV=false;for(let k=f;k<=Math.min(nf-1,f+look);k++)if(voiced[k]){anyV=true;break}
-    if(!anyV)continue;
-    const loc=[];for(let k=Math.max(0,f-M);k<=Math.min(nf-1,f+M);k++)loc.push(nov[k]);
-    const med=pct(loc,0.5);
-    if(nov[f]>med+0.22*p95)cand.push(f);
+    let s=0,sc=0;for(let k=be[0];k<be[NB];k++){const e=re[k]*re[k]+im[k]*im[k];s+=e;sc+=e*k*sr/N}
+    db[f]=10*Math.log10(s+1e-12);cen[f]=sc/(s+1e-12);
+    for(let b=0;b<NB;b++){let e=0;for(let k=be[b];k<Math.max(be[b+1],be[b]+1);k++)e+=re[k]*re[k]+im[k]*im[k];L[f*NB+b]=10*Math.log10(e+1e-12)}}
+  const noise=pct(db,0.1),peak=pct(db,0.99),vth=Math.max(noise+12,peak-22);
+  let voiced=Array.from(db,(v,i)=>v>vth&&cen[i]<900);
+  // fill short gaps, then list runs
+  for(let f=1;f<nf;f++)if(!voiced[f]&&voiced[f-1]){let g=f;while(g<nf&&!voiced[g])g++;if(g<nf&&g-f<=4)for(let k=f;k<g;k++)voiced[k]=true;f=g}
+  const runs=[];for(let f=0;f<nf;f++)if(voiced[f]){let g=f;while(g<nf&&voiced[g])g++;if(g-f>=6)runs.push([f,g]);f=g}
+  const sm=new Float32Array(nf);for(let f=0;f<nf;f++){let s=0,c=0;for(let k=Math.max(0,f-2);k<=Math.min(nf-1,f+2);k++){s+=db[k];c++}sm[f]=s/c}
+  // spectral-shape change (energy-normalised band levels), 80 ms each side
+  const W=8,nov=new Float32Array(nf);
+  const shape=f=>{let m=0;for(let b=0;b<NB;b++)m+=L[f*NB+b];m/=NB;return b=>L[f*NB+b]-m};
+  const vals=[];
+  for(const [a,b] of runs)for(let f=a+W;f<b-W;f++){let d=0;for(let bb=0;bb<NB;bb++){let l=0,r=0;for(let k=1;k<=W;k++){const sl=shape(f-k),sr_=shape(f+k-1);l+=sl(bb);r+=sr_(bb)}d+=((l-r)/W)**2}nov[f]=Math.sqrt(d/NB);vals.push(nov[f])}
+  const nthr=vals.length?Math.max(3.5,pct(vals,0.5)*2.0):Infinity;
+  const on=[];const minGap=Math.round(0.16/dt);
+  for(const [a,b] of runs){
+    const cand=[[a,99]];
+    const lastF=b-Math.round(tail/dt);
+    for(let f=a+minGap;f<lastF;f++){
+      // energy dip
+      let isMin=true;for(let k=f-6;k<=f+6;k++)if(sm[k]<sm[f]){isMin=false;break}
+      if(isMin){let lm=-1e9,rm=-1e9;for(let k=Math.max(a,f-15);k<=f;k++)lm=Math.max(lm,sm[k]);for(let k=f;k<=Math.min(b-1,f+15);k++)rm=Math.max(rm,sm[k]);const depth=Math.min(lm,rm)-sm[f];if(depth>=3.5)cand.push([f+2,depth])}
+      let isMax=nov[f]>nthr;if(isMax)for(let k=f-10;k<=f+10;k++)if(nov[k]>nov[f]){isMax=false;break}
+      if(isMax)cand.push([f,1+nov[f]/nthr])
+    }
+    cand.sort((p,q)=>p[0]-q[0]);
+    const kept=[];for(const c of cand){const last=kept[kept.length-1];if(last&&c[0]-last[0]<minGap){if(c[1]>last[1]&&last[1]!==99)kept[kept.length-1]=c;continue}kept.push(c)}
+    kept.forEach((c,i)=>on.push({s:c[0],e:i+1<kept.length?kept[i+1][0]:b}));
   }
-  // silence -> voice transitions always start a syllable
-  for(let f=1;f<nf;f++)if(voiced[f]&&!voiced[f-1]){let run=0;for(let k=f;k<nf&&voiced[k]&&run<6;k++)run++;if(run>=6&&!cand.some(c=>Math.abs(c-f)<look*1.5))cand.push(f)}
-  cand.sort((a,b)=>a-b);
-  const on=[];for(const c of cand){if(on.length&&c-on[on.length-1]<minGap){if(nov[c]>nov[on[on.length-1]]&&!(!voiced[on[on.length-1]-1]&&voiced[on[on.length-1]]))on[on.length-1]=c;continue}on.push(c)}
-  const gapF=Math.round(0.05/dt);
-  const syl=[];
-  for(let i=0;i<on.length;i++){const s=on[i],lim=i+1<on.length?on[i+1]:nf;let e=s,quiet=0;
-    for(let k=s;k<lim;k++){if(voiced[k]){e=k+1;quiet=0}else if(++quiet>=gapF)break}
-    const t0=s*dt+N/(2*sr),t1=e*dt+N/(2*sr);
-    if(t1-t0>=0.06)syl.push({t:t0,end:t1});
-  }
-  return syl;
+  if(dbg)dbg.push({vth,noise,peak,nthr,runs:runs.map(r=>[r[0]*dt,r[1]*dt].map(v=>v.toFixed(2)).join('-'))});
+  const off=N/(2*sr);
+  return on.map(o=>({t:o.s*dt+off,end:o.e*dt+off})).filter(s=>s.end-s.t>=0.06);
 }
 
 // Align detected onsets to expected note starts. Costs compare successive gaps (in beats),
@@ -454,7 +455,7 @@ async function runAnalysis(x,sr,opt){
   const p=parsed();
   {
     $('prog').textContent='Analyse du rythme…';await new Promise(r=>setTimeout(r,30));
-    let syl=detectSyllables(x,sr);
+    let syl=detectSyllables(x,sr,null,60/+$('bpm').value);
     if(opt){ // live recording: we know when the count-in ended and when each click sounded
       syl=syl.filter(sy=>sy.t>=opt.firstNote-0.6*opt.spb&&!opt.clicks.some(c=>sy.t>c-0.05&&sy.t<c+0.14&&sy.end-sy.t<0.22));
     }
