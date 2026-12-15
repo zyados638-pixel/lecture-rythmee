@@ -121,7 +121,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
   <label for="said">Noms des notes dites (facultatif)</label>
   <textarea id="said" placeholder="Colle ici la transcription, ou dicte les notes avec le micro du clavier : do ré mi…"></textarea>
   <p class="mute">L'appli entend le rythme, pas les mots. Pour corriger les noms, dicte-les ici avec le micro du clavier (sans rythme), juste après ton enregistrement.</p>
-  <div class="row" style="margin-top:10px"><button class="main" id="analyse" disabled>Corriger</button><span id="prog" class="mute"></span></div>
+  <div class="row" style="margin-top:10px"><button class="main" id="analyse" disabled>Corriger</button><button id="saveWav" hidden>Sauver l'enregistrement</button><span id="prog" class="mute"></span></div>
 </section>
 
 <section id="res" hidden>
@@ -398,7 +398,7 @@ $('scoreWrap').addEventListener('pointerup',()=>{drag=null});$('scoreWrap').addE
 // ---------- Metronome ----------
 let ac=null,timer=null,startAt=0,nextBeat=0,beatN=0,totalBeats=0,raf=0;
 function ctx(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;ac=new C()}if(ac.state==='suspended')ac.resume();return ac}
-function click(time,accent){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=accent?3600:3000;g.gain.setValueAtTime(0.0001,time);g.gain.exponentialRampToValueAtTime(accent?0.9:0.55,time+0.002);g.gain.exponentialRampToValueAtTime(0.0001,time+0.035);o.connect(g).connect(ac.destination);o.start(time);o.stop(time+0.05)}
+function click(time,accent){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=accent?3600:3000;g.gain.setValueAtTime(0.0001,time);g.gain.exponentialRampToValueAtTime(accent?0.7:0.45,time+0.005);g.gain.exponentialRampToValueAtTime(0.0001,time+0.035);o.connect(g).connect(ac.destination);o.start(time);o.stop(time+0.05)}
 function stopMetro(){clearInterval(timer);cancelAnimationFrame(raf);timer=null;setTimeout(()=>{if(!timer)scrollTo_(REST)},1200);$('go').disabled=false;$('stop').disabled=true;document.querySelectorAll('.beat').forEach(b=>b.classList.remove('on'))}
 $('go').onclick=()=>{
   let p;try{p=parsed()}catch(e){$('status').textContent=e.message;return}
@@ -420,7 +420,7 @@ $('stop').onclick=()=>{stopMetro();$('status').textContent='Arrêté'};
 
 // ---------- Recording analysis ----------
 let file=null;
-$('file').onchange=()=>{file=$('file').files[0]||null;$('fileName').textContent=file?file.name:'';$('analyse').disabled=!file};
+$('file').onchange=()=>{file=$('file').files[0]||null;if(file){lastRec=null;$('saveWav').hidden=true}$('fileName').textContent=file?file.name:'';$('analyse').disabled=!file};
 async function decode(f){
   const C=ctx();const buf=await f.arrayBuffer();
   try{const ab=await new Promise((res,rej)=>{const p=C.decodeAudioData(buf.slice(0),res,rej);if(p&&p.catch)p.catch(rej)});return mono(ab)}
@@ -442,26 +442,35 @@ const LBL={short:'trop courte',long:'trop longue',missing:'pas entendue',norest:
 const fmt=v=>(Math.round(v*4)/4).toString().replace('.',',');
 const durName=d=>({4:'ronde',3:'blanche pointée',2:'blanche',1.5:'noire pointée',1:'noire',0.5:'croche',0.75:'croche pointée',0.25:'double croche'}[d]||fmt(d)+' temps');
 
+let lastRec=null;
 $('analyse').onclick=async()=>{
-  if(!file)return;
+  if(!file&&!lastRec)return;
   $('analyse').disabled=true;$('prog').textContent='Analyse…';
-  try{const {x,sr}=await decode(file);await runAnalysis(x,sr)}catch(e){$('prog').textContent=e.message||'Erreur pendant l\'analyse.'}
+  try{if(file){const {x,sr}=await decode(file);lastRec=null;await runAnalysis(x,sr)}else await runAnalysis(lastRec.x,lastRec.sr,lastRec.opt)}catch(e){$('prog').textContent=e.message||'Erreur pendant l\'analyse.'}
   $('analyse').disabled=false;
 };
-async function runAnalysis(x,sr){
+async function runAnalysis(x,sr,opt){
   const p=parsed();
   {
     $('prog').textContent='Analyse du rythme…';await new Promise(r=>setTimeout(r,30));
-    const syl=detectSyllables(x,sr);
+    let syl=detectSyllables(x,sr);
+    if(opt){ // live recording: we know when the count-in ended and when each click sounded
+      syl=syl.filter(sy=>sy.t>=opt.firstNote-0.6*opt.spb&&!opt.clicks.some(c=>sy.t>c-0.05&&sy.t<c+0.14&&sy.end-sy.t<0.22));
+    }
     if(syl.length<2)throw new Error('Je n\'entends presque rien dans cet enregistrement. Parle plus près du micro.');
     const al=alignRhythm(p.items,syl,+$('bpm').value);
     const jr=judgeRhythm(p.items,syl,al,+$('tol').value);
     const saidTxt=$('said').value.trim();let nm=null;
-    if(saidTxt){const s=parseSaid(saidTxt);nm=alignNames(p.items.map(i=>i.name),s.names);nm.ignored=s.ignored}
+    if(saidTxt){const s=parseSaid(saidTxt);nm=alignNames(p.items.map(i=>i.name),s.names);nm.ignored=s.ignored;nm.heard=s.names.length;nm.unreliable=s.names.length<0.6*p.items.length}
     show(p,syl,al,jr,nm);$('prog').textContent='';
   }
 }
 
+$('saveWav').onclick=()=>{if(!lastRec)return;const {x,sr}=lastRec,b=new DataView(new ArrayBuffer(44+x.length*2));
+  const w=(o,str)=>{for(let i=0;i<str.length;i++)b.setUint8(o+i,str.charCodeAt(i))};
+  w(0,'RIFF');b.setUint32(4,36+x.length*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,x.length*2,true);
+  for(let i=0;i<x.length;i++)b.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));a.download='lecture-'+ex().id+'.wav';document.body.appendChild(a);a.click();a.remove()};
 // ---------- Live microphone (works on localhost / https, not inside a sandboxed frame) ----------
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let live=null;
@@ -472,26 +481,34 @@ $('liveGo').onclick=async()=>{
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
   catch(e){$('live').hidden=true;$('prog').textContent='Le micro direct n\'est pas autorisé ici : utilise un enregistrement (Dictaphone) et choisis le fichier.';return}
   const src=ac.createMediaStreamSource(stream),sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;
-  const chunks=[];sp.onaudioprocess=ev=>chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  const chunks=[];let recT0=null;sp.onaudioprocess=ev=>{if(recT0===null)recT0=ac.currentTime-ev.inputBuffer.duration;chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)))};
   src.connect(sp);sp.connect(mute);mute.connect(ac.destination);
   $('said').value='';let rec=null;
-  if(SR&&$('useSR').checked){try{rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=false;
-    rec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal)$('said').value+=(($('said').value?' ':'')+ev.results[i][0].transcript)};
-    rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'||ev.error==='network')$('liveSt').textContent='Reconnaissance des noms indisponible : seul le rythme sera corrigé.'};
+  // Speech recognition: keep every phrase, pick the alternative with the most note names, restart when the browser stops it
+  const finals=[];let interim='';const show_=()=>{$('said').value=(finals.join(' ')+' '+interim).trim()};
+  const best=res=>{let b=res[0].transcript,bn=-1;for(let k=0;k<res.length;k++){const n=parseSaid(res[k].transcript).names.length;if(n>bn){bn=n;b=res[k].transcript}}return b};
+  if(SR&&$('useSR').checked){try{rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
+    rec.onresult=ev=>{interim='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=best(ev.results[i]);if(ev.results[i].isFinal)finals.push(t);else interim+=' '+t}show_()};
+    rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')$('liveSt').textContent='Reconnaissance des noms indisponible : seul le rythme sera corrigé.'};
+    rec.onend=()=>{if(live&&live.rec===rec){if(interim.trim()){finals.push(interim.trim());interim=''}try{rec.start()}catch(e){}}};
     rec.start()}catch(e){rec=null}}
-  live={stream,sp,src,rec,chunks};
+  live={stream,sp,src,rec,chunks,get t0(){return recT0},flush(){if(interim.trim()){finals.push(interim.trim());interim='';show_()}}};
   $('liveGo').disabled=true;$('liveStop').disabled=false;$('liveSt').textContent='Écoute…';
   $('go').onclick();
   const spb=60/+$('bpm').value,ms=(ex().beats+p.total+2)*spb*1000;
+  live.spb=spb;live.startAt=startAt;live.bpb=ex().beats;live.keep=$('keep').checked;live.total=p.total;
   live.timer=setTimeout(finishLive,ms);
 };
 async function finishLive(){
   if(!live)return;const L=live;live=null;clearTimeout(L.timer);
   $('liveStop').disabled=true;$('liveSt').textContent='Correction…';stopMetro();
-  if(L.rec){await new Promise(r=>{L.rec.onend=r;try{L.rec.stop()}catch(e){r()}setTimeout(r,2500)})}
+  if(L.rec){await new Promise(r=>{L.rec.onend=r;try{L.rec.stop()}catch(e){r()}setTimeout(r,2500)});L.flush()}
   L.sp.disconnect();L.src.disconnect();L.stream.getTracks().forEach(t=>t.stop());
   const n=L.chunks.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of L.chunks){x.set(c,o);o+=c.length}
-  try{await runAnalysis(x,ac.sampleRate);$('liveSt').textContent=''}catch(e){$('liveSt').textContent=e.message||'Erreur pendant l\'analyse.'}
+  const t0=L.t0??L.startAt,nClicks=L.bpb+(L.keep?Math.ceil(L.total):0);
+  const opt={spb:L.spb,firstNote:L.startAt+L.bpb*L.spb-t0,clicks:Array.from({length:nClicks},(_,k)=>L.startAt+k*L.spb-t0)};
+  lastRec={x,sr:ac.sampleRate,opt};file=null;$('file').value='';$('fileName').textContent='';$('analyse').disabled=false;$('saveWav').hidden=false;
+  try{await runAnalysis(x,ac.sampleRate,opt);$('liveSt').textContent=''}catch(e){$('liveSt').textContent=e.message||'Erreur pendant l\'analyse.'}
   $('liveGo').disabled=false;
 }
 $('liveStop').onclick=finishLive;
@@ -500,7 +517,8 @@ function show(p,syl,al,jr,nm){
   const its=p.items,n=its.length;
   const rOk=jr.res.filter(r=>r.ok).length;
   let html=`<div><b>${rOk}/${n}</b>rythme juste</div>`;
-  if(nm){const ok=nm.res.filter((s,i)=>s===its[i].name).length;html=`<div><b>${ok}/${n}</b>notes justes</div>`+html}
+  if(nm&&nm.unreliable){html=`<div><b>?</b>noms : seulement ${nm.heard} compris sur ${n}</div>`+html;nm=null;var namesLost=true}
+  else if(nm){const ok=nm.res.filter((s,i)=>s===its[i].name).length;html=`<div><b>${ok}/${n}</b>notes justes</div>`+html}
   else html+=`<div><b>${Math.round(60/al.T)}</b>ton tempo moyen</div>`;
   $('score').innerHTML=html;
   const errs=[];
@@ -524,6 +542,7 @@ function show(p,syl,al,jr,nm){
   const quickShort=its.map((it,i)=>[it,jr.res[i]]).filter(([it,r])=>it.dur<=0.5&&r.kind==='long').length;
   if(quickShort>=2)rm.push('Les croches sont souvent trop lentes : deux croches tiennent dans un seul temps.');
   if(nm){const conf={};its.forEach((it,i)=>{const s=nm.res[i];if(s&&s!==it.name){const k=it.name+' / '+s;conf[k]=(conf[k]||0)+1}});const top=Object.entries(conf).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=2)rm.push(`Tu confonds souvent ${top[0]}.`);if(nm.ignored)rm.push(`${nm.ignored} mot${nm.ignored>1?'s':''} de la transcription ignoré${nm.ignored>1?'s':''} (pas des noms de notes).`)}
+  else if(namesLost)rm.push('La reconnaissance vocale a mal compris les noms : je ne te compte pas d\'erreur de notes. Tu peux corriger la case « Noms des notes dites » puis retoucher Corriger.');
   else rm.push('Seul le rythme est corrigé. Pour les noms des notes, dicte-les dans la case « Noms des notes dites ».');
   $('remarks').innerHTML=rm.map(r=>`<p class="remark">${esc(r)}</p>`).join('');
   // timeline
