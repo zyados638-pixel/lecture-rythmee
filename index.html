@@ -79,6 +79,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
 <body>
 <main>
 <h1>Lecture rythmée</h1>
+<p class="mute" style="font-size:12px">Version du 15 déc., 00 h 25</p>
 <p class="mute">Comme devant l'examinateur : décompte, puis tu lis les notes en tenant chaque durée.</p>
 
 <section id="s1">
@@ -121,7 +122,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
   <label for="said">Noms des notes dites (facultatif)</label>
   <textarea id="said" placeholder="Colle ici la transcription, ou dicte les notes avec le micro du clavier : do ré mi…"></textarea>
   <p class="mute">L'appli entend le rythme, pas les mots. Pour corriger les noms, dicte-les ici avec le micro du clavier (sans rythme), juste après ton enregistrement.</p>
-  <div class="row" style="margin-top:10px"><button class="main" id="analyse" disabled>Corriger</button><button id="saveWav" hidden>Sauver l'enregistrement</button><span id="prog" class="mute"></span></div>
+  <div class="row" style="margin-top:10px"><button class="main" id="analyse" disabled>Corriger</button><button id="saveWav" disabled>Sauver l'enregistrement</button><span id="prog" class="mute"></span></div>
 </section>
 
 <section id="res" hidden>
@@ -420,7 +421,7 @@ $('stop').onclick=()=>{stopMetro();$('status').textContent='Arrêté'};
 
 // ---------- Recording analysis ----------
 let file=null;
-$('file').onchange=()=>{file=$('file').files[0]||null;if(file){lastRec=null;$('saveWav').hidden=true}$('fileName').textContent=file?file.name:'';$('analyse').disabled=!file};
+$('file').onchange=()=>{file=$('file').files[0]||null;if(file){lastRec=null;$('saveWav').disabled=true}$('fileName').textContent=file?file.name:'';$('analyse').disabled=!file};
 async function decode(f){
   const C=ctx();const buf=await f.arrayBuffer();
   try{const ab=await new Promise((res,rej)=>{const p=C.decodeAudioData(buf.slice(0),res,rej);if(p&&p.catch)p.catch(rej)});return mono(ab)}
@@ -507,7 +508,7 @@ async function finishLive(){
   const n=L.chunks.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of L.chunks){x.set(c,o);o+=c.length}
   const t0=L.t0??L.startAt,nClicks=L.bpb+(L.keep?Math.ceil(L.total):0);
   const opt={spb:L.spb,firstNote:L.startAt+L.bpb*L.spb-t0,clicks:Array.from({length:nClicks},(_,k)=>L.startAt+k*L.spb-t0)};
-  lastRec={x,sr:ac.sampleRate,opt};file=null;$('file').value='';$('fileName').textContent='';$('analyse').disabled=false;$('saveWav').hidden=false;
+  lastRec={x,sr:ac.sampleRate,opt};file=null;$('file').value='';$('fileName').textContent='';$('analyse').disabled=false;$('saveWav').disabled=false;
   try{await runAnalysis(x,ac.sampleRate,opt);$('liveSt').textContent=''}catch(e){$('liveSt').textContent=e.message||'Erreur pendant l\'analyse.'}
   $('liveGo').disabled=false;
 }
