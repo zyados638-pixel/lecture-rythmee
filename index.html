@@ -67,6 +67,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 .remark{border-left:3px solid var(--red);padding:4px 0 4px 12px;margin:12px 0}
 code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
 #scoreWrap{touch-action:pan-y;cursor:grab;position:relative;overflow:hidden;height:165px;margin:14px -16px 0;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#scoreWrap.ann{height:200px}#scoreWrap.ann #scoreSvg{height:200px}
+#scoreSvg .ann{font-size:13px;font-weight:600;fill:var(--red)}#scoreSvg .ann.ok{fill:var(--mute);font-weight:400}#scoreSvg .ann.doubt{fill:#c27c00}
 #scoreSvg{position:absolute;left:0;top:0;height:165px;will-change:transform;color:var(--ink)}
 #scoreSvg .bad{color:var(--red)}
 #cursor{position:absolute;top:0;bottom:0;width:34px;background:#ffe600;opacity:.45;mix-blend-mode:multiply;pointer-events:none}
@@ -79,7 +81,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
 <body>
 <main>
 <h1>Lecture rythmée</h1>
-<p class="mute" style="font-size:12px">Version du 15 déc., 01 h 35</p>
+<p class="mute" style="font-size:12px">Version du 15 déc., 01 h 50</p>
 <p class="mute">Comme devant l'examinateur : décompte, puis tu lis les notes en tenant chaque durée.</p>
 
 <section id="s1">
@@ -89,6 +91,17 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
   </div>
   <p id="exInfo" class="mute"></p>
   <div id="scoreWrap"><svg id="scoreSvg" aria-label="Partition"></svg><div id="cursor"></div></div>
+<div id="res" hidden style="margin-top:10px">
+    <div class="score" id="score"></div>
+  <div id="remarks"></div>
+  <p class="mute">Sous chaque note de la partition : ✓ si c'est bon, sinon ce qui ne va pas (en orange : à vérifier). Glisse la partition pour tout voir.</p>
+  <details><summary>Détail des erreurs</summary>
+  <ul class="err" id="errs"></ul>
+  <div class="legend"><span>Haut : partition</span><span>·</span><span>Bas : toi (en rouge, à revoir)</span></div>
+  <div class="tl" id="tl"></div>
+  </details>
+  <div class="row"><button id="again">Refaire</button><button id="next">Exercice suivant</button></div>
+</div>
   <div class="beats" id="beats"></div>
   <div id="status">Prêt</div>
   <div class="tempo"><span class="mute">Tempo</span><input type="range" id="bpm" min="40" max="140" step="2" value="72" aria-label="Tempo"><b id="bpmV">72</b></div>
@@ -100,6 +113,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
   </div>
   <p class="mute">Exercices 1 à 54 de la méthode (pages 2 à 5). Dans le livre, ces notes n'ont pas de hampe : ici, elles sont écrites en noires (un temps chacune) et les reprises ne sont pas jouées. La bande jaune avance au tempo : lis la note quand elle passe dessous. Glisse la partition du doigt pour la parcourir ; après la correction, les notes à revoir sont en rouge.</p>
 </section>
+
 
 <section>
   <h2>Enregistre ta lecture</h2>
@@ -123,16 +137,6 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
   <textarea id="said" placeholder="Colle ici la transcription, ou dicte les notes avec le micro du clavier : do ré mi…"></textarea>
   <p class="mute">L'appli mesure le rythme dans le son, mais pas les mots. Pour corriger les noms, touche <b>Dire les noms</b> après ta lecture et redis les notes clairement, sans rythme (« do, ré, mi… »). Tu peux aussi les dicter avec le micro du clavier.</p>
   <div class="row" style="margin-top:10px"><button class="main" id="analyse" disabled>Corriger</button><button id="sayNames" hidden>Dire les noms</button><button id="saveWav" disabled>Sauver l'enregistrement</button><span id="prog" class="mute"></span></div>
-</section>
-
-<section id="res" hidden>
-  <h2>Résultat</h2>
-  <div class="score" id="score"></div>
-  <div id="remarks"></div>
-  <ul class="err" id="errs"></ul>
-  <div class="legend"><span>Haut : partition</span><span>·</span><span>Bas : toi (en rouge, à revoir)</span></div>
-  <div class="tl" id="tl"></div>
-  <div class="row"><button id="again">Refaire</button><button id="next">Exercice suivant</button></div>
 </section>
 
 <section id="voiceSec" hidden>
@@ -401,7 +405,7 @@ const S=12,U=64,X0=110,TOP=50,BOT=TOP+4*S;
 const REST=-1.6;
 const yOf=p=>BOT-(p-30)*S/2;
 let curP=null;
-function drawScore(bad){
+function drawScore(bad,ann){
   let p;try{p=parsed()}catch(e){$('scoreSvg').innerHTML='';curP=null;return}
   curP=p;const W=X0+p.total*U+80;const o=[];
   for(let i=0;i<5;i++)o.push(`<line x1="10" x2="${W-40}" y1="${TOP+i*S}" y2="${TOP+i*S}" stroke="currentColor" stroke-width="1.2"/>`);
@@ -423,8 +427,9 @@ function drawScore(bad){
     if([3,1.5,0.75].includes(it.dur)){const dy=(it.p%2===0)?-S/2:0;g.push(`<circle cx="${x+rx+6}" cy="${y+dy}" r="2.3" fill="currentColor"/>`)}
     if(it.acc)g.push(`<text class="mus" x="${x-rx-15}" y="${y+5}" font-size="${S*1.6}" fill="currentColor">${it.acc}</text>`);
     o.push(`<g id="n${i}"${bad&&bad[i]?' class="bad"':''}>${g.join('')}</g>`);
+    if(ann&&ann[i])ann[i].t.split('\n').forEach((ln,k)=>o.push(`<text class="ann ${ann[i].c||''}" x="${x}" y="${172+k*15}" text-anchor="middle">${esc(ln)}</text>`));
   });
-  const svg=$('scoreSvg');svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} 165`);svg.innerHTML=o.join('');
+  const H=ann?200:165;$('scoreWrap').classList.toggle('ann',!!ann);const svg=$('scoreSvg');svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=o.join('');
   scrollTo_(REST);
 }
 let scrollTo_=function(beat){
@@ -432,7 +437,7 @@ let scrollTo_=function(beat){
   $('cursor').style.left=cx+'px';
   $('scoreSvg').style.transform=`translateX(${cx-(X0+beat*U)}px)`;
 }
-new ResizeObserver(()=>{if(!timer)scrollTo_(REST)}).observe($('scoreWrap'));
+new ResizeObserver(()=>{if(!timer)scrollTo_(typeof viewBeat==="number"?viewBeat:REST)}).observe($('scoreWrap'));
 let viewBeat=REST,drag=null;
 const _st=scrollTo_;scrollTo_=b=>{viewBeat=b;_st(b)};
 $('scoreWrap').addEventListener('pointerdown',e=>{if(timer)return;drag={x:e.clientX,b:viewBeat};$('scoreWrap').setPointerCapture(e.pointerId)});
@@ -642,10 +647,17 @@ function show(p,syl,al,jr,nm){
   its.forEach((it,i)=>{const r=jr.res[i];if(!r.t)return;const s=(r.t-o)/T,e=(r.end-o)/T;const said=nm&&nm.res[i]?nm.res[i]:'';const bad=!r.ok||(nm&&nm.res[i]!==it.name);
     dn+=`<span class="${bad?'x':''}" style="left:${Math.max(0,s*px)}px;width:${Math.max(14,(e-s)*px-2)}px">${esc(said)}</span>`});
   $('tl').innerHTML=`<div style="width:${W}px;position:relative"><div class="lane">${bars.join('')}${up}</div><div class="lane you">${dn}</div></div>`;
-  drawScore(its.map((it,i)=>!jr.res[i].ok||(nm&&!nm.voice&&nm.res[i]!==it.name)));
-  $('res').hidden=false;$('res').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  const SH={short:'court',long:'long',missing:'oubliée',norest:'sans silence'};
+  const ann=its.map((it,i)=>{const r=jr.res[i],L=[];let c='ok';
+    if(nm&&nm.voice){const s_=nm.res[i];if(s_&&s_!==it.name){L.push(s_+' ?');c='doubt'}}
+    else if(nm){const s_=nm.res[i];if(s_===undefined){L.push('oubliée');c=''}else if(s_&&s_!==it.name){L.push('dit '+s_);c=''}}
+    if(!r.ok&&!(nm&&nm.res&&nm.res[i]===undefined&&!nm.voice)){L.push(SH[r.kind]||'?');c=''}
+    return {t:L.length?L.join('\n'):'✓',c}});
+  drawScore(its.map((it,i)=>!jr.res[i].ok||(nm&&!nm.voice&&nm.res[i]!==it.name)),ann);
+  {const fb=ann.findIndex(a_=>a_.t!=='✓');if(fb>2)scrollTo_(Math.max(REST,its[fb].start-1.5))}
+  $('res').hidden=false;$('scoreWrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
-$('again').onclick=()=>{$('res').hidden=true;$('said').value='';$('file').value='';file=null;$('fileName').textContent='';$('analyse').disabled=true;scrollTo({top:0})};
+$('again').onclick=()=>{$('res').hidden=true;drawScore();$('said').value='';$('file').value='';file=null;$('fileName').textContent='';$('analyse').disabled=true;scrollTo({top:0})};
 $('next').onclick=()=>{cur=(cur+1)%exs.length;save();renderList();$('again').onclick()};
 renderList();
 }
