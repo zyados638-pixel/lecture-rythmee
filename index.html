@@ -79,7 +79,7 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
 <body>
 <main>
 <h1>Lecture rythmée</h1>
-<p class="mute" style="font-size:12px">Version du 15 déc., 00 h 55</p>
+<p class="mute" style="font-size:12px">Version du 15 déc., 01 h 10</p>
 <p class="mute">Comme devant l'examinateur : décompte, puis tu lis les notes en tenant chaque durée.</p>
 
 <section id="s1">
@@ -133,6 +133,17 @@ code{background:var(--card);padding:1px 5px;border-radius:5px;font-size:14px}
   <div class="legend"><span>Haut : partition</span><span>·</span><span>Bas : toi (en rouge, à revoir)</span></div>
   <div class="tl" id="tl"></div>
   <div class="row"><button id="again">Refaire</button><button id="next">Exercice suivant</button></div>
+</section>
+
+<section id="voiceSec" hidden>
+  <details id="calib">
+    <summary>Apprendre ma voix (pour reconnaître les noms)</summary>
+    <p>Touche une note, puis dis-la <b>3 fois</b> comme quand tu lis (« dooo… dooo… dooo »), avec un petit silence entre chaque. L'appli garde ces exemples dans ton téléphone et s'en sert pour reconnaître les noms pendant tes lectures.</p>
+    <div class="row" id="calibBtns"></div>
+    <p id="calibSt" class="mute"></p>
+    <div class="row"><button class="red" id="calibClear">Effacer ma voix</button></div>
+    <p class="mute">Expérimental : sur tes premiers enregistrements, cette méthode se trompe encore souvent. Une note douteuse est donc marquée « à vérifier », jamais comptée fausse.</p>
+  </details>
 </section>
 
 <section>
@@ -308,7 +319,38 @@ function alignNames(expected,said){
   while(i>0||j>0){if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(expected[i-1]===said[j-1]?0:1)){res[i-1]=said[j-1];i--;j--}else if(i>0&&D[i][j]===D[i-1][j]+1){res[i-1]=undefined;i--}else{extra.push({after:i,name:said[j-1]});j--}}
   return {res,extra};
 }
-if(typeof module!=='undefined')module.exports={parseExercise,detectSyllables,alignRhythm,judgeRhythm,parseSaid,alignNames};
+
+// ---------- Voice templates: MFCC + DTW, compared with the person's own recorded notes ----------
+const MFB={};
+function mfcc(x,sr,t0,t1){
+  const n=Math.round(0.025*sr),h=Math.round(0.01*sr);let N=1;while(N<n)N<<=1;
+  const key=sr+':'+N;if(!MFB[key]){const nm=26,mel=f=>2595*Math.log10(1+f/700),imel=m=>700*(10**(m/2595)-1);
+    const lo=mel(80),hi=mel(5000),pts=[];for(let i=0;i<nm+2;i++)pts.push(Math.floor((N+1)*imel(lo+(hi-lo)*i/(nm+1))/sr));
+    const fb=[];for(let i=0;i<nm;i++){const a=pts[i],b=pts[i+1],c=pts[i+2],w=[];for(let k=a;k<c;k++)w.push([k,k<b?(k-a)/Math.max(1,b-a):(c-k)/Math.max(1,c-b)]);fb.push(w)}
+    const dct=[];for(let j=1;j<=12;j++){const r=[];for(let k=0;k<nm;k++)r.push(Math.cos(Math.PI*j*(2*k+1)/(2*nm)));dct.push(r)}
+    const ham=new Float32Array(n);for(let i=0;i<n;i++)ham[i]=0.54-0.46*Math.cos(2*Math.PI*i/(n-1));MFB[key]={fb,dct,ham}}
+  const {fb,dct,ham}=MFB[key];const re=new Float64Array(N),im=new Float64Array(N);const out=[];
+  const s0=Math.max(0,Math.round(t0*sr)),s1=Math.min(x.length,Math.round(t1*sr));
+  for(let i=s0;i+n<=s1;i+=h){re.fill(0);im.fill(0);for(let k=0;k<n;k++)re[k]=x[i+k]*ham[k];fft(re,im);
+    const E=fb.map(w=>{let e=0;for(const [k,g] of w)e+=g*(re[k]*re[k]+im[k]*im[k]);return Math.log(e+1e-10)});
+    out.push(dct.map(r=>{let c=0;for(let k=0;k<r.length;k++)c+=r[k]*E[k];return c}))}
+  if(out.length){const m=new Array(12).fill(0);for(const v of out)for(let j=0;j<12;j++)m[j]+=v[j]/out.length;for(const v of out)for(let j=0;j<12;j++)v[j]=+(v[j]-m[j]).toFixed(2)}
+  return out;
+}
+function dtw(a,b){const n=a.length,m=b.length;if(!n||!m)return Infinity;let prev=new Float64Array(m+1).fill(Infinity),cur=new Float64Array(m+1);prev[0]=0;
+  for(let i=1;i<=n;i++){cur[0]=Infinity;for(let j=1;j<=m;j++){let d=0;for(let k=0;k<12;k++){const t=a[i-1][k]-b[j-1][k];d+=t*t}d=Math.sqrt(d);cur[j]=d+Math.min(prev[j],cur[j-1],prev[j-1])}[prev,cur]=[cur,prev]}
+  return prev[m]/(n+m)}
+const sylFeat=(x,sr,sy)=>mfcc(x,sr,sy.t-0.15,Math.min(sy.end,sy.t+0.5));
+// Returns, for each expected note, the name heard (or null when unsure / no syllable), comparing with the templates.
+function namesByVoice(items,syl,al,x,sr,tpl,margin){
+  const match=new Array(items.length).fill(-1);for(const [i,j] of al.pairs)match[i]=j;
+  return items.map((it,i)=>{const j=match[i];if(j<0)return undefined;const f=sylFeat(x,sr,syl[j]);const sc={};
+    for(const nm in tpl){let b=Infinity;for(const t of tpl[nm])b=Math.min(b,dtw(f,t));sc[nm]=b}
+    const exp=sc[it.name];if(exp===undefined)return null;
+    let best=it.name,bv=exp;for(const nm in sc)if(sc[nm]<bv){bv=sc[nm];best=nm}
+    // a different name only counts when clearly closer than the expected one
+    return best!==it.name&&bv<exp*(1-margin)?best:it.name})}
+if(typeof module!=='undefined')module.exports={parseExercise,detectSyllables,alignRhythm,judgeRhythm,parseSaid,alignNames,mfcc,dtw,sylFeat,namesByVoice,fft};
 </script>
 
 <script>
@@ -464,6 +506,8 @@ async function runAnalysis(x,sr,opt){
     const jr=judgeRhythm(p.items,syl,al,+$('tol').value);
     const saidTxt=$('said').value.trim();let nm=null;
     if(saidTxt){const s=parseSaid(saidTxt);nm=alignNames(p.items.map(i=>i.name),s.names);nm.ignored=s.ignored;nm.heard=s.names.length;nm.unreliable=s.names.length<0.6*p.items.length}
+    else if(p.items.every(it=>(voice[it.name]||[]).length)){$('prog').textContent='Reconnaissance des noms à ta voix…';await new Promise(r=>setTimeout(r,30));
+      nm={res:namesByVoice(p.items,syl,al,x,sr,voice,0.15),extra:[],voice:true}}
     show(p,syl,al,jr,nm);$('prog').textContent='';
   }
 }
@@ -473,6 +517,26 @@ $('saveWav').onclick=()=>{if(!lastRec)return;const {x,sr}=lastRec,b=new DataView
   w(0,'RIFF');b.setUint32(4,36+x.length*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,x.length*2,true);
   for(let i=0;i<x.length;i++)b.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));a.download='lecture-'+ex().id+'.wav';document.body.appendChild(a);a.click();a.remove()};
+// ---------- Voice calibration ----------
+const VK='lecture-rythmee-voice';let voice={};try{voice=JSON.parse(localStorage.getItem(VK))||{}}catch(e){}
+const NOTE_NAMES=['do','ré','mi','fa','sol','la','si'];
+function drawCalib(){$('calibBtns').innerHTML=NOTE_NAMES.map(n=>`<button data-n="${n}">${n} ${(voice[n]||[]).length?'✓':''}</button>`).join('');
+  const done=NOTE_NAMES.filter(n=>(voice[n]||[]).length).length;$('calibSt').textContent=`${done} / 7 notes apprises.`}
+async function recordFor(sec){const C_=ctx();const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const src=C_.createMediaStreamSource(stream),sp=C_.createScriptProcessor(4096,1,1),mute=C_.createGain();mute.gain.value=0;const ch=[];
+  sp.onaudioprocess=ev=>ch.push(new Float32Array(ev.inputBuffer.getChannelData(0)));src.connect(sp);sp.connect(mute);mute.connect(C_.destination);
+  await new Promise(r=>setTimeout(r,sec*1000));sp.disconnect();src.disconnect();stream.getTracks().forEach(t=>t.stop());
+  const n=ch.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of ch){x.set(c,o);o+=c.length}return {x,sr:C_.sampleRate}}
+$('calibBtns').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;
+  $('calibBtns').querySelectorAll('button').forEach(x=>x.disabled=true);$('calibSt').textContent=`Dis « ${n} » 3 fois…`;
+  try{const {x,sr}=await recordFor(4.5);let syl=detectSyllables(x,sr,null,1).filter(s=>s.end-s.t>0.15).sort((a,b)=>(b.end-b.t)-(a.end-a.t)).slice(0,3);
+    if(!syl.length)throw new Error('Je ne t\'ai pas entendu, réessaie plus près du micro.');
+    voice[n]=syl.map(sy=>sylFeat(x,sr,sy));try{localStorage.setItem(VK,JSON.stringify(voice))}catch(err){}
+    drawCalib();$('calibSt').textContent+=` « ${n} » appris (${syl.length} exemple${syl.length>1?'s':''}).`}
+  catch(err){drawCalib();$('calibSt').textContent=err.message||'Micro indisponible.'}});
+$('calibClear').onclick=()=>{voice={};try{localStorage.removeItem(VK)}catch(e){}drawCalib()};
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){$('voiceSec').hidden=false;drawCalib()}
+
 // ---------- Live microphone (works on localhost / https, not inside a sandboxed frame) ----------
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let live=null;
@@ -538,7 +602,8 @@ function show(p,syl,al,jr,nm){
   const its=p.items,n=its.length;
   const rOk=jr.res.filter(r=>r.ok).length;
   let html=`<div><b>${rOk}/${n}</b>rythme juste</div>`;
-  if(nm&&nm.unreliable){html=`<div><b>?</b>noms : seulement ${nm.heard} compris sur ${n}</div>`+html;nm=null;var namesLost=true}
+  if(nm&&nm.voice){const sure=nm.res.filter((s,i)=>s===its[i].name).length;html=`<div><b>${sure}/${n}</b>noms reconnus à ta voix</div>`+html}
+  else if(nm&&nm.unreliable){html=`<div><b>?</b>noms : seulement ${nm.heard} compris sur ${n}</div>`+html;nm=null;var namesLost=true}
   else if(nm){const ok=nm.res.filter((s,i)=>s===its[i].name).length;html=`<div><b>${ok}/${n}</b>notes justes</div>`+html}
   else html+=`<div><b>${Math.round(60/al.T)}</b>ton tempo moyen</div>`;
   $('score').innerHTML=html;
@@ -546,7 +611,8 @@ function show(p,syl,al,jr,nm){
   its.forEach((it,i)=>{
     const r=jr.res[i],lab=`<span class="m">Mesure ${it.bar}, note ${it.pos}</span> (${it.name}${it.acc}, ${durName(it.dur)})`;
     const parts=[];
-    if(nm){const s=nm.res[i];if(s===undefined)parts.push('note oubliée');else if(s&&s!==it.name)parts.push(`${it.name} → tu as dit ${s}`)}
+    if(nm&&nm.voice){const s=nm.res[i];if(s&&s!==it.name)parts.push(`à vérifier : j'ai cru entendre ${s}`)}
+    else if(nm){const s=nm.res[i];if(s===undefined)parts.push('note oubliée');else if(s&&s!==it.name)parts.push(`${it.name} → tu as dit ${s}`)}
     if(!r.ok){if(r.kind==='short'||r.kind==='long')parts.push(`${LBL[r.kind]} : ${fmt(r.actual)} temps au lieu de ${fmt(r.expected)}`);else if(r.kind==='norest')parts.push(LBL.norest);else if(r.kind==='missing')parts.push(LBL.missing)}
     if(parts.length)errs.push(`<li>${lab} : <span class="bad">${esc(parts.join(' · '))}</span></li>`);
   });
@@ -562,7 +628,8 @@ function show(p,syl,al,jr,nm){
   if(longShort>=2)rm.push('Tu raccourcis souvent les notes longues : tiens le son (« dooo ») jusqu\'au temps suivant.');
   const quickShort=its.map((it,i)=>[it,jr.res[i]]).filter(([it,r])=>it.dur<=0.5&&r.kind==='long').length;
   if(quickShort>=2)rm.push('Les croches sont souvent trop lentes : deux croches tiennent dans un seul temps.');
-  if(nm){const conf={};its.forEach((it,i)=>{const s=nm.res[i];if(s&&s!==it.name){const k=it.name+' / '+s;conf[k]=(conf[k]||0)+1}});const top=Object.entries(conf).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=2)rm.push(`Tu confonds souvent ${top[0]}.`);if(nm.ignored)rm.push(`${nm.ignored} mot${nm.ignored>1?'s':''} de la transcription ignoré${nm.ignored>1?'s':''} (pas des noms de notes).`)}
+  if(nm&&nm.voice){const d=nm.res.filter((r,i)=>r&&r!==its[i].name).length;rm.push(d?`${d} note${d>1?'s':''} « à vérifier » : la comparaison avec ta voix n'est pas sûre, elles ne sont pas comptées fausses.`:'Noms reconnus à ta voix (mode expérimental).')}
+  else if(nm){const conf={};its.forEach((it,i)=>{const s=nm.res[i];if(s&&s!==it.name){const k=it.name+' / '+s;conf[k]=(conf[k]||0)+1}});const top=Object.entries(conf).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=2)rm.push(`Tu confonds souvent ${top[0]}.`);if(nm.ignored)rm.push(`${nm.ignored} mot${nm.ignored>1?'s':''} de la transcription ignoré${nm.ignored>1?'s':''} (pas des noms de notes).`)}
   else if(namesLost)rm.push('Les noms n\'ont pas été compris, donc je ne te compte pas d\'erreur de notes. Touche « Dire les noms » et redis les notes clairement, sans rythme : la correction se refera toute seule.');
   else rm.push('Seul le rythme est corrigé. Pour les noms des notes, dicte-les dans la case « Noms des notes dites ».');
   $('remarks').innerHTML=rm.map(r=>`<p class="remark">${esc(r)}</p>`).join('');
@@ -574,7 +641,7 @@ function show(p,syl,al,jr,nm){
   its.forEach((it,i)=>{const r=jr.res[i];if(!r.t)return;const s=(r.t-o)/T,e=(r.end-o)/T;const said=nm&&nm.res[i]?nm.res[i]:'';const bad=!r.ok||(nm&&nm.res[i]!==it.name);
     dn+=`<span class="${bad?'x':''}" style="left:${Math.max(0,s*px)}px;width:${Math.max(14,(e-s)*px-2)}px">${esc(said)}</span>`});
   $('tl').innerHTML=`<div style="width:${W}px;position:relative"><div class="lane">${bars.join('')}${up}</div><div class="lane you">${dn}</div></div>`;
-  drawScore(its.map((it,i)=>!jr.res[i].ok||(nm&&nm.res[i]!==it.name)));
+  drawScore(its.map((it,i)=>!jr.res[i].ok||(nm&&!nm.voice&&nm.res[i]!==it.name)));
   $('res').hidden=false;$('res').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 }
 $('again').onclick=()=>{$('res').hidden=true;$('said').value='';$('file').value='';file=null;$('fileName').textContent='';$('analyse').disabled=true;scrollTo({top:0})};
